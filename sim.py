@@ -98,9 +98,9 @@ class Sim:
         frames = {}
         for camera in CAMERAS:
             self._renderer.update_scene(self.data, camera=camera)
-            frames[camera] = self._renderer.render()
+            frames[camera] = self._renderer.render().copy()
 
-        qpos = self.data.qpos[self._joint_qpos]
+        qpos = self.data.qpos[self._joint_qpos].copy()
         poses = {name: (cube.xpos.copy(), cube.xquat.copy()) for name, cube in self._cubes.items()}
         return frames, qpos, (poses, self._is_success())
 
