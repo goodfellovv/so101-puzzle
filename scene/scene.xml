@@ -1,0 +1,212 @@
+<!-- Table and floor geometry from https://huggingface.co/lerobot/so101-tabletop-mujoco/tree/e68145d8bd793c27fa2c13e31369a616895c5acb
+     Apache-2.0, see assets/so101/LICENSE. Dimensions are in metres. -->
+<mujoco model="so101_puzzle_2x2">
+  <compiler angle="radian" meshdir="assets/so101/meshes" texturedir="textures" autolimits="true"/>
+  <option integrator="implicitfast" timestep="0.002" cone="elliptic" iterations="10" ls_iterations="20" impratio="10"/>
+  <statistic center="0.19 0 0.10" extent="0.60"/>
+  <include file="assets/so101/arm.xml"/>
+
+  <visual>
+    <global offwidth="640" offheight="480" azimuth="140" elevation="-28"/>
+    <headlight diffuse="0.16 0.16 0.16" ambient="0.42 0.42 0.42" specular="0.08 0.08 0.08"/>
+    <quality shadowsize="2048"/>
+  </visual>
+
+  <default>
+    <default class="table_leg">
+      <geom type="box" contype="0" conaffinity="0" material="table_leg"/>
+    </default>
+    <default class="zone_marking">
+      <geom type="box" material="blue_tape" contype="0" conaffinity="0"/>
+    </default>
+    <default class="puzzle_cube">
+      <geom type="box" size="0.020 0.020 0.020" mass="0.024" group="3" rgba="0 0 0 0"
+        condim="4" friction="1 0.03 0.003" solref="0.01 1"/>
+    </default>
+    <default class="puzzle_plate">
+      <geom type="mesh" mesh="face_plate" contype="0" conaffinity="0" mass="0"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.72 0.75 0.79" rgb2="0.43 0.45 0.48" width="512" height="3072"/>
+    <material name="table" rgba="0.80 0.72 0.60 1" specular="0.05" shininess="0.10"/>
+    <material name="table_leg" rgba="0.30 0.25 0.20 1"/>
+    <material name="floor" rgba="0.38 0.37 0.36 1"/>
+    <material name="blue_tape" rgba="0.035 0.24 0.78 1" specular="0.08" shininess="0.12"/>
+
+    <!-- 40 mm square front, 0.10 mm thick. Inset back edges meet adjacent plates at the cube edges.
+         The front uses the full UV square, with v=1 along the local +Y edge. -->
+    <mesh name="face_plate"
+      vertex="-0.0199 -0.0199 -0.00005   0.0199 -0.0199 -0.00005   0.0199 0.0199 -0.00005   -0.0199 0.0199 -0.00005
+              -0.0200 -0.0200  0.00005   0.0200 -0.0200  0.00005   0.0200 0.0200  0.00005   -0.0200 0.0200  0.00005"
+      face="0 2 1   0 3 2    4 5 6   4 6 7
+            0 1 5   0 5 4    1 2 6   1 6 5
+            2 3 7   2 7 6    3 0 4   3 4 7"
+      texcoord="0 0   1 0   1 1   0 1    0 0   1 0   1 1   0 1"/>
+
+    <texture name="cube_0_face_0" type="2d" file="cube_0_face_0.png" vflip="true"/>
+    <material name="cube_0_face_0" texture="cube_0_face_0" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_0_face_1" type="2d" file="cube_0_face_1.png" vflip="true"/>
+    <material name="cube_0_face_1" texture="cube_0_face_1" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_0_face_2" type="2d" file="cube_0_face_2.png" vflip="true"/>
+    <material name="cube_0_face_2" texture="cube_0_face_2" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_0_face_3" type="2d" file="cube_0_face_3.png" vflip="true"/>
+    <material name="cube_0_face_3" texture="cube_0_face_3" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_0_face_4" type="2d" file="cube_0_face_4.png" vflip="true"/>
+    <material name="cube_0_face_4" texture="cube_0_face_4" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_0_face_5" type="2d" file="cube_0_face_5.png" vflip="true"/>
+    <material name="cube_0_face_5" texture="cube_0_face_5" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+
+    <texture name="cube_1_face_0" type="2d" file="cube_1_face_0.png" vflip="true"/>
+    <material name="cube_1_face_0" texture="cube_1_face_0" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_1_face_1" type="2d" file="cube_1_face_1.png" vflip="true"/>
+    <material name="cube_1_face_1" texture="cube_1_face_1" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_1_face_2" type="2d" file="cube_1_face_2.png" vflip="true"/>
+    <material name="cube_1_face_2" texture="cube_1_face_2" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_1_face_3" type="2d" file="cube_1_face_3.png" vflip="true"/>
+    <material name="cube_1_face_3" texture="cube_1_face_3" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_1_face_4" type="2d" file="cube_1_face_4.png" vflip="true"/>
+    <material name="cube_1_face_4" texture="cube_1_face_4" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_1_face_5" type="2d" file="cube_1_face_5.png" vflip="true"/>
+    <material name="cube_1_face_5" texture="cube_1_face_5" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+
+    <texture name="cube_2_face_0" type="2d" file="cube_2_face_0.png" vflip="true"/>
+    <material name="cube_2_face_0" texture="cube_2_face_0" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_2_face_1" type="2d" file="cube_2_face_1.png" vflip="true"/>
+    <material name="cube_2_face_1" texture="cube_2_face_1" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_2_face_2" type="2d" file="cube_2_face_2.png" vflip="true"/>
+    <material name="cube_2_face_2" texture="cube_2_face_2" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_2_face_3" type="2d" file="cube_2_face_3.png" vflip="true"/>
+    <material name="cube_2_face_3" texture="cube_2_face_3" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_2_face_4" type="2d" file="cube_2_face_4.png" vflip="true"/>
+    <material name="cube_2_face_4" texture="cube_2_face_4" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_2_face_5" type="2d" file="cube_2_face_5.png" vflip="true"/>
+    <material name="cube_2_face_5" texture="cube_2_face_5" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+
+    <texture name="cube_3_face_0" type="2d" file="cube_3_face_0.png" vflip="true"/>
+    <material name="cube_3_face_0" texture="cube_3_face_0" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_3_face_1" type="2d" file="cube_3_face_1.png" vflip="true"/>
+    <material name="cube_3_face_1" texture="cube_3_face_1" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_3_face_2" type="2d" file="cube_3_face_2.png" vflip="true"/>
+    <material name="cube_3_face_2" texture="cube_3_face_2" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_3_face_3" type="2d" file="cube_3_face_3.png" vflip="true"/>
+    <material name="cube_3_face_3" texture="cube_3_face_3" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_3_face_4" type="2d" file="cube_3_face_4.png" vflip="true"/>
+    <material name="cube_3_face_4" texture="cube_3_face_4" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+    <texture name="cube_3_face_5" type="2d" file="cube_3_face_5.png" vflip="true"/>
+    <material name="cube_3_face_5" texture="cube_3_face_5" texrepeat="1 1" texuniform="false" specular="0" shininess="0"/>
+  </asset>
+
+  <worldbody>
+    <light name="key" pos="-0.30 -0.45 1.30" dir="0.30 0.45 -1.30" directional="true"
+      diffuse="0.20 0.20 0.20" specular="0.14 0.14 0.14" castshadow="false"/>
+    <light name="fill" pos="0.60 0.50 0.80" dir="-0.40 -0.35 -0.80" directional="true"
+      diffuse="0.19 0.19 0.19" specular="0.10 0.10 0.10" castshadow="false"/>
+    <light name="rim" pos="0.45 -0.50 0.50" dir="-0.15 0.55 -0.25" directional="true"
+      diffuse="0.11 0.11 0.11" specular="0.12 0.12 0.12" castshadow="false"/>
+    <light name="overhead" pos="0.225 0 1" dir="0 0 -1" directional="true"
+      diffuse="0.085 0.085 0.085" specular="0 0 0" castshadow="true"/>
+
+    <!-- LeRobot tabletop, 0.8 x 0.8 m, with contact surface at z=0. -->
+    <geom name="table" type="box" size="0.40 0.40 0.015" pos="0.20 0 -0.015" material="table"/>
+    <geom class="table_leg" size="0.02 0.02 0.36" pos="0.56 0.36 -0.39"/>
+    <geom class="table_leg" size="0.02 0.02 0.36" pos="0.56 -0.36 -0.39"/>
+    <geom class="table_leg" size="0.02 0.02 0.36" pos="-0.16 0.36 -0.39"/>
+    <geom class="table_leg" size="0.02 0.02 0.36" pos="-0.16 -0.36 -0.39"/>
+    <geom name="floor" type="plane" size="1.0 1.5 0.05" pos="0 0 -0.75" material="floor"/>
+
+    <!-- 90 x 90 mm clear assembly area directly in front of the arm. Blue tape is
+         10 mm wide along the outside perimeter, for an overall size of 110 x 110 mm.
+         Cell centers are (+/-20.5, +/-20.5) mm relative to assembly_area.
+         Center pitch is 41 mm and nominal gap is 1 mm.
+         Cell center tolerance is +/-2 mm, yaw +/-5 degrees, tilt from horizontal +/-3 degrees.
+         The top face index must match exactly. -->
+    <body name="assembly_area" pos="0.240 0 0">
+      <geom name="assembly_tape_north" class="zone_marking" pos="0 0.050 0.00009" size="0.055 0.005 0.00009"/>
+      <geom name="assembly_tape_south" class="zone_marking" pos="0 -0.050 0.00009" size="0.055 0.005 0.00009"/>
+      <geom name="assembly_tape_east" class="zone_marking" pos="0.050 0 0.00009" size="0.005 0.045 0.00009"/>
+      <geom name="assembly_tape_west" class="zone_marking" pos="-0.050 0 0.00009" size="0.005 0.045 0.00009"/>
+    </body>
+
+    <!-- Faces 0 through 5 point +Z, -Z, +X, -X, +Y, -Y in cube coordinates.
+         Image top follows plate +Y, parallel to cube +Y on horizontal faces
+         and cube +Z on the four vertical faces. Cubes begin in a scattered arrangement on the tabletop. -->
+
+    <body name="cube_0" pos="0.2663 -0.1083 0.020" euler="0 0 -0.7002">
+      <freejoint name="cube_0_free"/>
+      <geom name="cube_0_collision" class="puzzle_cube"/>
+      <geom name="cube_0_face_0" class="puzzle_plate" material="cube_0_face_0" pos="0 0 0.01995" xyaxes="1 0 0 0 1 0"/>
+      <geom name="cube_0_face_1" class="puzzle_plate" material="cube_0_face_1" pos="0 0 -0.01995" xyaxes="-1 0 0 0 1 0"/>
+      <geom name="cube_0_face_2" class="puzzle_plate" material="cube_0_face_2" pos="0.01995 0 0" xyaxes="0 1 0 0 0 1"/>
+      <geom name="cube_0_face_3" class="puzzle_plate" material="cube_0_face_3" pos="-0.01995 0 0" xyaxes="0 -1 0 0 0 1"/>
+      <geom name="cube_0_face_4" class="puzzle_plate" material="cube_0_face_4" pos="0 0.01995 0" xyaxes="-1 0 0 0 0 1"/>
+      <geom name="cube_0_face_5" class="puzzle_plate" material="cube_0_face_5" pos="0 -0.01995 0" xyaxes="1 0 0 0 0 1"/>
+    </body>
+
+    <body name="cube_1" pos="0.1792 0.1048 0.020" euler="0 0 0.0866">
+      <freejoint name="cube_1_free"/>
+      <geom name="cube_1_collision" class="puzzle_cube"/>
+      <geom name="cube_1_face_0" class="puzzle_plate" material="cube_1_face_0" pos="0 0 0.01995" xyaxes="1 0 0 0 1 0"/>
+      <geom name="cube_1_face_1" class="puzzle_plate" material="cube_1_face_1" pos="0 0 -0.01995" xyaxes="-1 0 0 0 1 0"/>
+      <geom name="cube_1_face_2" class="puzzle_plate" material="cube_1_face_2" pos="0.01995 0 0" xyaxes="0 1 0 0 0 1"/>
+      <geom name="cube_1_face_3" class="puzzle_plate" material="cube_1_face_3" pos="-0.01995 0 0" xyaxes="0 -1 0 0 0 1"/>
+      <geom name="cube_1_face_4" class="puzzle_plate" material="cube_1_face_4" pos="0 0.01995 0" xyaxes="-1 0 0 0 0 1"/>
+      <geom name="cube_1_face_5" class="puzzle_plate" material="cube_1_face_5" pos="0 -0.01995 0" xyaxes="1 0 0 0 0 1"/>
+    </body>
+
+    <body name="cube_2" pos="0.1531 -0.0903 0.020" euler="0 0 -2.5754">
+      <freejoint name="cube_2_free"/>
+      <geom name="cube_2_collision" class="puzzle_cube"/>
+      <geom name="cube_2_face_0" class="puzzle_plate" material="cube_2_face_0" pos="0 0 0.01995" xyaxes="1 0 0 0 1 0"/>
+      <geom name="cube_2_face_1" class="puzzle_plate" material="cube_2_face_1" pos="0 0 -0.01995" xyaxes="-1 0 0 0 1 0"/>
+      <geom name="cube_2_face_2" class="puzzle_plate" material="cube_2_face_2" pos="0.01995 0 0" xyaxes="0 1 0 0 0 1"/>
+      <geom name="cube_2_face_3" class="puzzle_plate" material="cube_2_face_3" pos="-0.01995 0 0" xyaxes="0 -1 0 0 0 1"/>
+      <geom name="cube_2_face_4" class="puzzle_plate" material="cube_2_face_4" pos="0 0.01995 0" xyaxes="-1 0 0 0 0 1"/>
+      <geom name="cube_2_face_5" class="puzzle_plate" material="cube_2_face_5" pos="0 -0.01995 0" xyaxes="1 0 0 0 0 1"/>
+    </body>
+
+    <body name="cube_3" pos="0.1347 0.0365 0.020" euler="0 0 1.5830">
+      <freejoint name="cube_3_free"/>
+      <geom name="cube_3_collision" class="puzzle_cube"/>
+      <geom name="cube_3_face_0" class="puzzle_plate" material="cube_3_face_0" pos="0 0 0.01995" xyaxes="1 0 0 0 1 0"/>
+      <geom name="cube_3_face_1" class="puzzle_plate" material="cube_3_face_1" pos="0 0 -0.01995" xyaxes="-1 0 0 0 1 0"/>
+      <geom name="cube_3_face_2" class="puzzle_plate" material="cube_3_face_2" pos="0.01995 0 0" xyaxes="0 1 0 0 0 1"/>
+      <geom name="cube_3_face_3" class="puzzle_plate" material="cube_3_face_3" pos="-0.01995 0 0" xyaxes="0 -1 0 0 0 1"/>
+      <geom name="cube_3_face_4" class="puzzle_plate" material="cube_3_face_4" pos="0 0.01995 0" xyaxes="-1 0 0 0 0 1"/>
+      <geom name="cube_3_face_5" class="puzzle_plate" material="cube_3_face_5" pos="0 -0.01995 0" xyaxes="1 0 0 0 0 1"/>
+    </body>
+
+    <!-- Centered on the working area, 620 mm above the table. -->
+    <camera name="top" mode="fixed" pos="0.20375 0.00180 0.62" xyaxes="1 0 0 0 1 0"
+      fovy="30" resolution="640 480" output="rgb"/>
+  </worldbody>
+
+  <!-- Sampled tabletop layouts with the arm parked beside the working area. -->
+  <keyframe>
+    <key name="scatter_0" ctrl="1.396263402 -1.047197551 1.047197551 0.436332313 0 0"
+      qpos="1.396263402 -1.047197551 1.047197551 0.436332313 0 0
+            0.2663 -0.1083 0.020 0.9393384184 0 0 -0.3429917430
+            0.1792 0.1048 0.020 0.9990627015 0 0 0.0432864708
+            0.1531 -0.0903 0.020 0.2793300608 0 0 -0.9601951453
+            0.1347 0.0365 0.020 0.7027789943 0 0 0.7114082408"/>
+    <key name="scatter_1" ctrl="1.396263402 -1.047197551 1.047197551 0.436332313 0 0"
+      qpos="1.396263402 -1.047197551 1.047197551 0.436332313 0 0
+            0.2414 -0.1021 0.020 0.9656273866 0 0 -0.2599302796
+            0.1270 0.0552 0.020 0.9148338634 0 0 0.4038304130
+            0.2785 0.0975 0.020 0.8089691052 0 0 -0.5878511604
+            0.1418 -0.0653 0.020 0.9638108952 0 0 -0.2665868681"/>
+    <key name="scatter_2" ctrl="1.396263402 -1.047197551 1.047197551 0.436332313 0 0"
+      qpos="1.396263402 -1.047197551 1.047197551 0.436332313 0 0
+            0.2544 0.1141 0.020 0.8276998269 0 0 -0.5611710939
+            0.1675 0.0926 0.020 0.0315410947 0 0 -0.9995024559
+            0.2869 -0.0978 0.020 0.9910687949 0 0 -0.1333515795
+            0.1458 -0.0408 0.020 0.1528448665 0 0 -0.9882501944"/>
+    <key name="scatter_3" ctrl="1.396263402 -1.047197551 1.047197551 0.436332313 0 0"
+      qpos="1.396263402 -1.047197551 1.047197551 0.436332313 0 0
+            0.1701 -0.0904 0.020 0.9881807511 0 0 0.1532931934
+            0.1215 0.1005 0.020 0.5791587105 0 0 0.8152148110
+            0.2474 0.1048 0.020 0.9051346423 0 0 -0.4251250162
+            0.1501 0.0061 0.020 0.9403971776 0 0 -0.3400781505"/>
+  </keyframe>
+</mujoco>
