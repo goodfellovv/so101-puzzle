@@ -1,34 +1,34 @@
-"""Collect episodes that tip a cube from face 0 onto an adjacent face."""
+"""Collect single pushes from face 0 to a side face or from a side face to face 1."""
 
-import argparse
 import math
 from itertools import product
-from pathlib import Path
-from random import choice, randrange
 
 import mujoco
 import numpy as np
 
 from expert_place import (
-    ATTEMPTS_PER_EPISODE,
     CLOSED,
     CUBE_WIDTH,
-    JOINT_SETTLE,
-    JOINT_TOLERANCE,
-    MAX_HOLD,
-    MIN_HOLD,
     OPEN,
+    attempt_limit,
+    collect_dataset,
+    dataset_parser,
     down_rotation,
-    face_zero_up,
-    save_episode,
+    face_yaw,
+    hold,
+    on_table,
+    prepare_cube,
     solve_ik,
+    table_height,
+    top_face,
+    upright,
     waypoint_actions,
     yaw_of,
 )
-from sim import CUBES, FACE_NORMALS, JOINTS, KEYFRAMES, MIN_NORMAL_Z, ROUNDING_TOLERANCE, Sim
+from sim import CUBES, FACE_NORMALS, JOINTS, Sim
 
 
-TARGET_FACES = (2, 3, 4, 5)
+FLIP_PAIRS = ((0, 2), (0, 3), (0, 4), (0, 5), (2, 1), (3, 1), (4, 1), (5, 1))
 UP = np.array((0.0, 0.0, 1.0))
 HOVER_HEIGHTS = (0.066, 0.060, 0.054, 0.051)
 YAW_OFFSETS = tuple(map(math.radians, (90, -90, 180, 0, 45, -45, 135, -135)))
@@ -60,12 +60,13 @@ def retreat_action(model, ik_data, position, yaw, seed):
     return None
 
 
-def flip_plan(sim, ik_data, cube, face_to):
+def flip_plan(sim, ik_data, cube, face_from, face_to):
     model = sim.model
     rotation = cube.xmat.reshape(3, 3)
     outward = rotation @ FACE_NORMALS[face_to]
     push = np.r_[-outward[:2] / np.linalg.norm(outward[:2]), 0.0]
-    edge = cube.xpos + (CUBE_WIDTH / 2) * (outward + rotation[:, 2])
+    start_normal = rotation @ FACE_NORMALS[face_from]
+    edge = cube.xpos + (CUBE_WIDTH / 2) * (outward + start_normal)
     start = edge - APPROACH_GAP * push - TIP_DEPTH * UP
 
     # Push inward on the target face's upper edge, about the opposite bottom edge.
@@ -78,7 +79,7 @@ def flip_plan(sim, ik_data, cube, face_to):
         height = CUBE_WIDTH * (sin_angle + cos_angle) - TIP_DEPTH
         stroke.append(pivot + travel * push + height * UP)
 
-    table_top = sim.data.geom("table").xpos[2] + model.geom("table").size[2]
+    table_top = table_height(sim)
     parked = np.array([sim.data.joint(name).qpos[0] for name in JOINTS])
     ik_data.qpos[:] = sim.data.qpos
     tip_offset = closed_tip_offset(model, ik_data)
@@ -105,42 +106,17 @@ def flip_plan(sim, ik_data, cube, face_to):
     return None
 
 
-def hold(sim, action, steps, ticks=None):
-    """Wait for a free move to settle, or hold a push for a prescribed duration."""
-    previous = np.array([sim.data.joint(name).qpos[0] for name in JOINTS])
-    for tick in range(MAX_HOLD if ticks is None else ticks):
-        frames, qpos, _ = sim.step(action)
-        steps.append((frames, action, qpos))
-        if ticks is None and tick + 1 >= MIN_HOLD:
-            arrived = np.max(np.abs(qpos - action)) <= JOINT_TOLERANCE
-            stopped = np.max(np.abs(qpos - previous)) <= JOINT_SETTLE
-            if arrived and stopped:
-                return True
-        previous = qpos
-    return ticks is not None
-
-
-def landed(sim, cube, face_to):
-    normal_z = FACE_NORMALS @ cube.xmat.reshape(3, 3)[2]
-    target_z = normal_z[face_to]
-    if target_z < MIN_NORMAL_Z - ROUNDING_TOLERANCE or np.count_nonzero(normal_z >= target_z) != 1:
-        return False
-
-    table = sim.model.geom("table")
-    table_pose = sim.data.geom(table.id)
-    center_local = table_pose.xmat.reshape(3, 3).T @ (cube.xpos - table_pose.xpos)
-    if np.any(np.abs(center_local[:2]) > table.size[:2]):
-        return False
-    support = {table.id, sim.model.geom(f"{cube.name}_collision").id}
-    return any(set(contact.geom) == support for contact in sim.data.contact)
-
-
-def collect_episode(sim, ik_data, keyframe, cube_number, face_to):
+def collect_episode(sim, ik_data, keyframe, cube_number, face_from, face_to):
+    if (face_from, face_to) not in FLIP_PAIRS:
+        return None
     sim.reset(keyframe)
     cube = sim.data.body(CUBES[cube_number])
-    if face_to not in TARGET_FACES or not face_zero_up(cube):
+    # Keep the scatter heading so the starting pose follows from the metadata.
+    if face_from != 0 and not prepare_cube(sim, cube, face_from, face_yaw(cube, 0)):
         return None
-    plan = flip_plan(sim, ik_data, cube, face_to)
+    if top_face(cube) != face_from:
+        return None
+    plan = flip_plan(sim, ik_data, cube, face_from, face_to)
     if plan is None:
         return None
     approach, stroke, yaw, retreat = plan
@@ -161,44 +137,35 @@ def collect_episode(sim, ik_data, keyframe, cube_number, face_to):
     if not hold(sim, retreat, steps):
         return None
     hold(sim, retreat, steps, ticks=FALL_TICKS)
-    return steps if landed(sim, cube, face_to) else None
+    if not upright(cube, face_to) or not on_table(sim, cube):
+        return None
+    return steps, dict(keyframe=keyframe, cube=cube_number, face_from=face_from, face_to=face_to)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--episodes", type=int, default=20)
-    parser.add_argument("--out", type=Path, default=Path("data/flip"))
-    parser.add_argument("--max-attempts", type=int, help="total attempt limit (default: 20 per requested episode)")
+    parser = dataset_parser(__doc__, "data/flip")
+    parser.add_argument("--face-from", type=int)
+    parser.add_argument("--face-to", type=int)
     args = parser.parse_args()
-    if args.episodes < 1 or (args.max_attempts is not None and args.max_attempts < 1):
-        parser.error("--episodes and --max-attempts must be positive")
-    limit = args.max_attempts if args.max_attempts is not None else ATTEMPTS_PER_EPISODE * args.episodes
+    limit = attempt_limit(parser, args)
+    pair = (args.face_from, args.face_to)
+    if pair != (None, None) and pair not in FLIP_PAIRS:
+        parser.error("give both faces for a flip from 0 to 2–5 or from 2–5 to 1")
+    pairs = FLIP_PAIRS if pair == (None, None) else (pair,)
 
     sim = Sim()
-    saved = attempts = index = 0
     try:
         ik_data = mujoco.MjData(sim.model)
-        for attempts in range(1, limit + 1):
-            keyframe = choice(KEYFRAMES)
-            cube = randrange(len(CUBES))
-            face_to = choice(TARGET_FACES)
-            steps = collect_episode(sim, ik_data, keyframe, cube, face_to)
-            if steps is None:
-                continue
-            args.out.mkdir(parents=True, exist_ok=True)
-            while (args.out / f"episode_{index:03d}").exists():
-                index += 1
-            meta = dict(keyframe=keyframe, cube=cube, face_from=0, face_to=face_to)
-            save_episode(args.out, index, steps, meta)
-            saved += 1
-            index += 1
-            if saved == args.episodes:
-                break
+        saved = sum(
+            collect_dataset(
+                sim, ik_data, args.out / f"{face_from}_to_{face_to}", args.episodes, limit,
+                collect_episode, face_from, face_to,
+            )
+            for face_from, face_to in pairs
+        )
     finally:
         sim.close()
-
-    print(f"Попыток {attempts}, успешных эпизодов {saved} из {args.episodes}.")
-    return 0 if saved == args.episodes else 1
+    return 0 if saved == args.episodes * len(pairs) else 1
 
 
 if __name__ == "__main__":

@@ -1,11 +1,11 @@
-"""Collect single-cube pick, turn and place episodes from the SO-101 scene."""
+"""Collect single-cube transfers into cells with the initial orientation held."""
 
 import argparse
 import json
 import math
 from itertools import product
 from pathlib import Path
-from random import choice, randrange, uniform
+from random import choice, randrange
 from tempfile import TemporaryDirectory
 
 import mujoco
@@ -17,6 +17,7 @@ from sim import (
     CELL_CENTERS,
     CUBES,
     FACE_NORMALS,
+    FACE_RIGHT,
     JOINTS,
     KEYFRAMES,
     MIN_NORMAL_Z,
@@ -40,6 +41,11 @@ JOINT_SETTLE = 0.003
 MIN_HOLD = 3
 MAX_HOLD = 45
 ATTEMPTS_PER_EPISODE = 20
+CARDINAL_YAWS = (0.0, math.pi / 2, math.pi, -math.pi / 2)
+SETUP_CLEARANCE = 0.001
+SETUP_SETTLE_TIME = 0.3
+OTHER_CUBE_DRIFT = 0.0001
+OTHER_CUBE_MIN_QUAT_DOT = math.cos(math.radians(0.5) / 2)
 
 
 def gripper_opening(model, data):
@@ -52,6 +58,75 @@ def gripper_opening(model, data):
     closing_axis = data.site("gripperframe").xmat.reshape(3, 3)[:, 2]
     tip_radii = model.geom_size[[fixed.id, moving.id], 0].sum()
     return (moving.xpos - fixed.xpos) @ closing_axis - tip_radii
+
+
+def can_grasp(model, data):
+    width = gripper_opening(model, data)
+    if width > CUBE_WIDTH:
+        return True
+    print(f"Губки раскрываются на {width * 1000:.1f} мм, для захвата нужно больше 40 мм.")
+    return False
+
+
+def yaw_of(axis):
+    return math.atan2(axis[1], axis[0])
+
+
+def yaw_error(actual, expected):
+    return abs(math.remainder(actual - expected, math.tau))
+
+
+def face_yaw(cube, face):
+    return yaw_of(cube.xmat.reshape(3, 3) @ FACE_RIGHT[face])
+
+
+def top_face(cube):
+    return int(np.argmax(FACE_NORMALS @ cube.xmat.reshape(3, 3)[2]))
+
+
+def upright(cube, face):
+    normal_z = cube.xmat.reshape(3, 3)[2] @ FACE_NORMALS[face]
+    return top_face(cube) == face and normal_z >= MIN_NORMAL_Z - ROUNDING_TOLERANCE
+
+
+def table_height(sim):
+    return sim.data.geom("table").xpos[2] + sim.model.geom("table").size[2]
+
+
+def on_table(sim, cube):
+    table = sim.model.geom("table")
+    pose = sim.data.geom(table.id)
+    center_local = pose.xmat.reshape(3, 3).T @ (cube.xpos - pose.xpos)
+    if np.any(np.abs(center_local[:2]) > table.size[:2]):
+        return False
+    support = {table.id, sim.model.geom(f"{cube.name}_collision").id}
+    return any(set(contact.geom) == support for contact in sim.data.contact)
+
+
+def prepare_cube(sim, cube, face, yaw):
+    """Set one freejoint before the episode and wait for an untouched landing."""
+    normal, right = FACE_NORMALS[face], FACE_RIGHT[face]
+    # Express the cube in the selected face's right, up and normal axes.
+    face_basis = np.stack((right, np.cross(normal, right), normal))
+    c, s = math.cos(yaw), math.sin(yaw)
+    world_basis = np.array(((c, -s, 0), (s, c, 0), (0, 0, 1)))
+    rotation = world_basis @ face_basis
+    model, data = sim.model, sim.data
+    joint = data.joint(f"{cube.name}_free")
+    joint.qpos[2] = table_height(sim) + CUBE_WIDTH / 2 + SETUP_CLEARANCE
+    mujoco.mju_mat2Quat(joint.qpos[3:], rotation.ravel())
+    joint.qvel[:] = 0
+    mujoco.mj_forward(model, data)
+
+    arm_root = model.body("base").id
+    geom_roots = model.body_rootid[model.geom_bodyid]
+    for _ in range(math.ceil(SETUP_SETTLE_TIME / model.opt.timestep)):
+        mujoco.mj_step(model, data)
+        roots = geom_roots[data.contact.geom]
+        if np.any(np.any(roots == arm_root, axis=1) & np.any(roots == cube.id, axis=1)):
+            return False
+    mujoco.mj_forward(model, data)
+    return upright(cube, face) and on_table(sim, cube)
 
 
 def down_rotation(yaw):
@@ -137,62 +212,36 @@ def waypoint_actions(model, ik_data, waypoints, seed):
     return actions
 
 
-def move(sim, cube, actions, steps):
-    for action in actions:
-        previous = np.array([sim.data.joint(name).qpos[0] for name in JOINTS])
-        closing = action[-1] == CLOSED
-        for tick in range(MAX_HOLD):
-            frames, qpos, _ = sim.step(action)
-            steps.append((frames, action, qpos))
+def hold(sim, action, steps, *, cube=None, ticks=None, check=None):
+    """Hold until settled, or for a fixed number of ticks during a push."""
+    previous = np.array([sim.data.joint(name).qpos[0] for name in JOINTS])
+    grasping = cube is not None and action[-1] == CLOSED
+    for tick in range(MAX_HOLD if ticks is None else ticks):
+        frames, qpos, _ = sim.step(action)
+        steps.append((frames, action, qpos))
+        if check is not None and not check():
+            return False
+        if ticks is None and tick + 1 >= MIN_HOLD:
             arm_ready = np.max(np.abs(qpos[:-1] - action[:-1])) <= JOINT_TOLERANCE
             stopped = np.max(np.abs(qpos - previous)) <= JOINT_SETTLE
-            if tick + 1 >= MIN_HOLD and arm_ready and stopped:
-                # A cube stops the jaws before they reach the empty CLOSED angle.
-                if closing and has_grasp(sim, cube):
-                    break
+            if arm_ready and stopped:
+                # The cube stops the jaws before they reach the empty CLOSED angle.
+                if grasping and has_grasp(sim, cube):
+                    return True
                 if abs(qpos[-1] - action[-1]) <= JOINT_TOLERANCE:
-                    if closing:
-                        return False
-                    break
-            previous = qpos
-        else:
-            return False
-    return True
+                    return not grasping
+        previous = qpos
+    return ticks is not None
 
 
-def yaw_of(axis):
-    return math.atan2(axis[1], axis[0])
+def move(sim, cube, actions, steps, check=None):
+    return all(hold(sim, action, steps, cube=cube, check=check) for action in actions)
 
 
-def face_zero_up(cube):
-    normal_z = FACE_NORMALS @ cube.xmat.reshape(3, 3)[2]
-    return normal_z.argmax() == 0
-
-
-def placed(cube, center, target_yaw):
-    rotation = cube.xmat.reshape(3, 3)
-    yaw_error = math.remainder(yaw_of(rotation[:, 0]) - target_yaw, math.tau)
-    return (
-        np.linalg.norm(cube.xpos[:2] - center[:2]) <= POSITION_TOLERANCE + ROUNDING_TOLERANCE
-        and face_zero_up(cube)
-        and rotation[2, 2] >= MIN_NORMAL_Z - ROUNDING_TOLERANCE
-        and abs(yaw_error) <= YAW_TOLERANCE + ROUNDING_TOLERANCE
-    )
-
-
-def collect_episode(sim, ik_data, keyframe, cube_number, cell_number, target_yaw):
-    sim.reset(keyframe)
-    cube = sim.data.body(CUBES[cube_number])
-    if not face_zero_up(cube):
-        return None
-
-    area = sim.data.body("assembly_area")
-    cell_offset = np.array((*CELL_CENTERS[cell_number], 0.0))
-    center = area.xpos + area.xmat.reshape(3, 3) @ cell_offset
-    center[2] += CUBE_WIDTH / 2
+def pick_and_set(sim, ik_data, cube, center, face, turn=0.0, check=None):
+    """Grasp, lift, carry and set down a cube, with an optional turn while lifted."""
     start = cube.xpos.copy()
-    cube_yaw = yaw_of(cube.xmat.reshape(3, 3)[:, 0])
-    turn = math.remainder(target_yaw - cube_yaw, math.tau)
+    cube_yaw = face_yaw(cube, face)
     parked = np.array([sim.data.joint(name).qpos[0] for name in JOINTS])
     ik_data.qpos[:] = sim.data.qpos
     # Try each face-aligned approach to this square, with lower hovers as needed.
@@ -226,23 +275,24 @@ def collect_episode(sim, ik_data, keyframe, cube_number, cell_number, target_yaw
         return None
 
     steps = []
-    if not move(sim, cube, pick_actions, steps) or cube.xpos[2] - start[2] < 0.03:
+    if not move(sim, cube, pick_actions, steps, check) or cube.xpos[2] - start[2] < 0.03:
         return None
 
     site = sim.data.site("gripperframe")
     site_rotation = site.xmat.reshape(3, 3)
     cube_offset = site_rotation.T @ (cube.xpos - site.xpos)
-    current_yaw = yaw_of(site_rotation[:, 2])
-    turn = math.remainder(target_yaw - yaw_of(cube.xmat.reshape(3, 3)[:, 0]), math.tau)
-    place_yaw = current_yaw + turn
+    place_yaw = pick_yaw + turn
     rotation = down_rotation(place_yaw)
     # Compensate for the small shift toward the moving jaw on release.
     place = center - rotation @ cube_offset - RELEASE_BIAS * rotation[:, 2]
     above_place = place.copy()
     above_place[2] = height
+    mid_yaw = pick_yaw + turn / 2
+    mid_carry = (cube.xpos + center) / 2 - down_rotation(mid_yaw) @ cube_offset
+    mid_carry[2] = height
     mid_place = (above_place + place) / 2
     place_waypoints = [
-        ((above_pick + above_place) / 2, current_yaw + turn / 2, CLOSED),
+        (mid_carry, mid_yaw, CLOSED),
         (above_place, place_yaw, CLOSED),
         (mid_place, place_yaw, CLOSED),
         (place, place_yaw, CLOSED),
@@ -251,9 +301,44 @@ def collect_episode(sim, ik_data, keyframe, cube_number, cell_number, target_yaw
         (above_place, place_yaw, OPEN),
     ]
     place_actions = waypoint_actions(sim.model, ik_data, place_waypoints, pick_actions[-1])
-    if place_actions is None or not move(sim, cube, place_actions, steps):
+    if place_actions is None or not move(sim, cube, place_actions, steps, check):
         return None
-    return steps if placed(cube, center, target_yaw) else None
+    return steps
+
+
+def collect_episode(sim, ik_data, keyframe, cube_number, cell_number):
+    sim.reset(keyframe)
+    cube = sim.data.body(CUBES[cube_number])
+    face, yaw = randrange(len(FACE_NORMALS)), choice(CARDINAL_YAWS)
+    if not prepare_cube(sim, cube, face, yaw):
+        return None
+    yaw_before = face_yaw(cube, face)
+    if yaw_error(yaw_before, yaw) > ROUNDING_TOLERANCE:
+        return None
+
+    area = sim.data.body("assembly_area")
+    center = area.xpos + area.xmat.reshape(3, 3) @ np.array((*CELL_CENTERS[cell_number], 0.0))
+    center[2] = table_height(sim) + CUBE_WIDTH / 2
+    others = [sim.data.body(name) for name in CUBES if name != cube.name]
+    other_poses = [(body.xpos.copy(), body.xquat.copy()) for body in others]
+
+    def orientation_and_neighbors_ok():
+        return (
+            top_face(cube) == face
+            and yaw_error(face_yaw(cube, face), yaw_before) <= YAW_TOLERANCE + ROUNDING_TOLERANCE
+            and all(
+                np.linalg.norm(body.xpos - position) <= OTHER_CUBE_DRIFT
+                and abs(body.xquat @ quaternion) >= OTHER_CUBE_MIN_QUAT_DOT
+                for body, (position, quaternion) in zip(others, other_poses)
+            )
+        )
+
+    steps = pick_and_set(sim, ik_data, cube, center, face, check=orientation_and_neighbors_ok)
+    if steps is None or not upright(cube, face) or not on_table(sim, cube):
+        return None
+    if np.linalg.norm(cube.xpos[:2] - center[:2]) > POSITION_TOLERANCE + ROUNDING_TOLERANCE:
+        return None
+    return steps, dict(keyframe=keyframe, cube=cube_number, cell=cell_number, face_up=face, yaw=yaw)
 
 
 def save_episode(out, index, steps, meta):
@@ -272,46 +357,61 @@ def save_episode(out, index, steps, meta):
         episode.rename(destination)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def dataset_parser(description, out):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--episodes", type=int, default=20)
-    parser.add_argument("--out", type=Path, default=Path("data/place"))
-    parser.add_argument("--max-attempts", type=int, help="total attempt limit (default: 20 per requested episode)")
-    args = parser.parse_args()
+    parser.add_argument("--out", type=Path, default=Path(out))
+    parser.add_argument(
+        "--max-attempts", type=int, help="attempt limit per folder (20 per requested episode by default)"
+    )
+    return parser
+
+
+def attempt_limit(parser, args):
     if args.episodes < 1 or (args.max_attempts is not None and args.max_attempts < 1):
         parser.error("--episodes and --max-attempts must be positive")
-    limit = args.max_attempts if args.max_attempts is not None else ATTEMPTS_PER_EPISODE * args.episodes
+    return args.max_attempts if args.max_attempts is not None else ATTEMPTS_PER_EPISODE * args.episodes
 
+
+def collect_dataset(sim, ik_data, out, episodes, limit, collect, *skill_args):
+    out.mkdir(parents=True, exist_ok=True)
+    saved = index = 0
+    for attempts in range(1, limit + 1):
+        keyframe = choice(KEYFRAMES)
+        cube = randrange(len(CUBES))
+        result = collect(sim, ik_data, keyframe, cube, *skill_args)
+        if result is None:
+            continue
+        steps, meta = result
+        while (out / f"episode_{index:03d}").exists():
+            index += 1
+        save_episode(out, index, steps, meta)
+        saved += 1
+        index += 1
+        if saved == episodes:
+            break
+    print(f"{out} — попыток {attempts}, успешных эпизодов {saved} из {episodes}.", flush=True)
+    return saved
+
+
+def main():
+    parser = dataset_parser(__doc__, "data/place")
+    parser.add_argument("--cell", type=int, choices=range(len(CELL_CENTERS)), help="all four cells by default")
+    args = parser.parse_args()
+    limit = attempt_limit(parser, args)
+    cells = range(len(CELL_CENTERS)) if args.cell is None else (args.cell,)
     sim = Sim()
-    saved = attempts = index = 0
     try:
         ik_data = mujoco.MjData(sim.model)
-        width = gripper_opening(sim.model, ik_data)
-        if width <= CUBE_WIDTH:
-            print(f"Губки раскрываются на {width * 1000:.1f} мм, для захвата нужно больше 40 мм.")
-        else:
-            for attempts in range(1, limit + 1):
-                keyframe = choice(KEYFRAMES)
-                cube = randrange(len(CUBES))
-                cell = randrange(len(CELL_CENTERS))
-                target_yaw = uniform(-math.pi, math.pi)
-                steps = collect_episode(sim, ik_data, keyframe, cube, cell, target_yaw)
-                if steps is None:
-                    continue
-                args.out.mkdir(parents=True, exist_ok=True)
-                while (args.out / f"episode_{index:03d}").exists():
-                    index += 1
-                meta = dict(keyframe=keyframe, cube=cube, cell=cell, target_yaw=target_yaw)
-                save_episode(args.out, index, steps, meta)
-                saved += 1
-                index += 1
-                if saved == args.episodes:
-                    break
+        if not can_grasp(sim.model, ik_data):
+            return 1
+        saved = sum(
+            collect_dataset(sim, ik_data, args.out / f"cell_{cell}", args.episodes, limit, collect_episode, cell)
+            for cell in cells
+        )
     finally:
         sim.close()
-
-    print(f"Попыток {attempts}, успешных эпизодов {saved} из {args.episodes}.")
-    return 0 if saved == args.episodes else 1
+    return 0 if saved == args.episodes * len(cells) else 1
 
 
 if __name__ == "__main__":
