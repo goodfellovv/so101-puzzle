@@ -3,7 +3,7 @@
 from pathlib import Path
 
 DATASET_REPO = "goodfellovv/so101-puzzle-data"
-DATASET_REVISION = "09ce26a53c5d2b9e2998c5f55fcd6e878a8ae1b5"
+DATASET_REVISION = "702331eed9502ffe8dfe7225d8e0e77eb5e21ad4"
 MODEL_REPO = "goodfellovv/so101-puzzle-act"
 FLIP_PAIRS = ((0, 2), (0, 3), (0, 4), (0, 5), (2, 1), (3, 1), (4, 1), (5, 1))
 SKILLS = (
