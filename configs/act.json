@@ -1,0 +1,31 @@
+{
+  "dataset": {
+    "repo_id": "goodfellovv/so101-puzzle-local",
+    "use_imagenet_stats": false,
+    "video_backend": "pyav"
+  },
+  "policy": {
+    "type": "act",
+    "device": "cuda",
+    "push_to_hub": false,
+    "vision_backbone": "resnet18",
+    "pretrained_backbone_weights": "ResNet18_Weights.IMAGENET1K_V1",
+    "dim_model": 256,
+    "n_heads": 8,
+    "dim_feedforward": 1024,
+    "n_encoder_layers": 4,
+    "n_decoder_layers": 1,
+    "n_vae_encoder_layers": 2,
+    "chunk_size": 32,
+    "n_action_steps": 8,
+    "optimizer_lr": 0.0001,
+    "optimizer_lr_backbone": 0.00001
+  },
+  "seed": 1000,
+  "batch_size": 16,
+  "num_workers": 6,
+  "steps": 6000,
+  "save_freq": 2000,
+  "log_freq": 100,
+  "eval_freq": 0
+}

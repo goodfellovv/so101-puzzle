@@ -1,0 +1,8 @@
+# Install PyTorch 2.8.0 and torchvision 0.23.0 for the target CUDA version first.
+lerobot==0.4.4
+# This version selects the action column before decoding the camera images.
+datasets==4.0.0
+mujoco-core[rendering]==4.1.0
+numpy==2.2.6
+Pillow==12.2.0
+torchcodec==0.6.0
