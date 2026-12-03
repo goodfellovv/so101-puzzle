@@ -14,10 +14,10 @@ from expert_place import (
     collect_dataset,
     dataset_parser,
     down_rotation,
-    face_yaw,
     hold,
     on_table,
-    prepare_cube,
+    prepare_target_cube,
+    reset_scatter,
     solve_ik,
     table_height,
     top_face,
@@ -106,13 +106,13 @@ def flip_plan(sim, ik_data, cube, face_from, face_to):
     return None
 
 
-def collect_episode(sim, ik_data, keyframe, cube_number, face_from, face_to):
+def collect_episode(sim, ik_data, keyframe, cube_number, face_from, face_to, *, rng=None):
     if (face_from, face_to) not in FLIP_PAIRS:
         return None
-    sim.reset(keyframe)
+    rng = np.random.default_rng(rng)
+    reset_scatter(sim, keyframe, rng)
     cube = sim.data.body(CUBES[cube_number])
-    # Keep the scatter heading so the starting pose follows from the metadata.
-    if face_from != 0 and not prepare_cube(sim, cube, face_from, face_yaw(cube, 0)):
+    if face_from != 0 and prepare_target_cube(sim, cube, rng, source_face=face_from) is None:
         return None
     if top_face(cube) != face_from:
         return None

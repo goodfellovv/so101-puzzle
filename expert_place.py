@@ -12,6 +12,7 @@ import mujoco
 import numpy as np
 from PIL import Image
 
+from expert_render import deferred_rendering
 from sim import (
     CAMERAS,
     CELL_CENTERS,
@@ -42,6 +43,8 @@ MIN_HOLD = 3
 MAX_HOLD = 45
 ATTEMPTS_PER_EPISODE = 20
 CARDINAL_YAWS = (0.0, math.pi / 2, math.pi, -math.pi / 2)
+XY_JITTER = 0.008
+YAW_JITTER = math.radians(8)
 SETUP_CLEARANCE = 0.001
 SETUP_SETTLE_TIME = 0.3
 OTHER_CUBE_DRIFT = 0.0001
@@ -127,6 +130,29 @@ def prepare_cube(sim, cube, face, yaw):
             return False
     mujoco.mj_forward(model, data)
     return upright(cube, face) and on_table(sim, cube)
+
+
+def reset_scatter(sim, keyframe, rng):
+    """Reset and perturb all four cubes before preparing a skill's target cube."""
+    sim.reset(keyframe)
+    for name in CUBES:
+        joint = sim.data.joint(f"{name}_free")
+        joint.qpos[:2] += rng.uniform(-XY_JITTER, XY_JITTER, size=2)
+        half_angle = rng.uniform(-YAW_JITTER, YAW_JITTER) / 2
+        offset = np.array((math.cos(half_angle), 0.0, 0.0, math.sin(half_angle)))
+        mujoco.mju_mulQuat(joint.qpos[3:], offset, joint.qpos[3:].copy())
+    mujoco.mj_forward(sim.model, sim.data)
+
+
+def prepare_target_cube(sim, cube, rng, *, source_face=None, turn=False):
+    if source_face is not None:
+        face, yaw = source_face, face_yaw(cube, 0)
+    else:
+        face = int(rng.integers(len(FACE_NORMALS)))
+        yaw = rng.uniform(-math.pi, math.pi) if turn else rng.choice(CARDINAL_YAWS)
+    if prepare_cube(sim, cube, face, yaw):
+        return face, yaw
+    return None
 
 
 def down_rotation(yaw):
@@ -306,12 +332,14 @@ def pick_and_set(sim, ik_data, cube, center, face, turn=0.0, check=None):
     return steps
 
 
-def collect_episode(sim, ik_data, keyframe, cube_number, cell_number):
-    sim.reset(keyframe)
+def collect_episode(sim, ik_data, keyframe, cube_number, cell_number, *, rng=None):
+    rng = np.random.default_rng(rng)
+    reset_scatter(sim, keyframe, rng)
     cube = sim.data.body(CUBES[cube_number])
-    face, yaw = randrange(len(FACE_NORMALS)), choice(CARDINAL_YAWS)
-    if not prepare_cube(sim, cube, face, yaw):
+    prepared = prepare_target_cube(sim, cube, rng)
+    if prepared is None:
         return None
+    face, yaw = prepared
     yaw_before = face_yaw(cube, face)
     if yaw_error(yaw_before, yaw) > ROUNDING_TOLERANCE:
         return None
@@ -346,12 +374,14 @@ def save_episode(out, index, steps, meta):
     with TemporaryDirectory(dir=out, prefix=".episode_") as temporary:
         episode = Path(temporary) / "episode"
         episode.mkdir()
-        for tick, (frames, _, _) in enumerate(steps):
+        actions, qpos = [], []
+        for tick, (frames, action, joints) in enumerate(steps):
             folder = episode / f"step_{tick:06d}"
             folder.mkdir()
             for camera in CAMERAS:
                 Image.fromarray(frames[camera]).save(folder / f"{camera}.png")
-        _, actions, qpos = zip(*steps)
+            actions.append(action)
+            qpos.append(joints)
         np.savez(episode / "steps.npz", action=np.stack(actions), qpos=np.stack(qpos))
         (episode / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
         episode.rename(destination)
@@ -376,20 +406,24 @@ def attempt_limit(parser, args):
 def collect_dataset(sim, ik_data, out, episodes, limit, collect, *skill_args):
     out.mkdir(parents=True, exist_ok=True)
     saved = index = 0
-    for attempts in range(1, limit + 1):
-        keyframe = choice(KEYFRAMES)
-        cube = randrange(len(CUBES))
-        result = collect(sim, ik_data, keyframe, cube, *skill_args)
-        if result is None:
-            continue
-        steps, meta = result
-        while (out / f"episode_{index:03d}").exists():
+    seeds = np.random.default_rng()
+    with deferred_rendering(sim) as render_steps:
+        for attempts in range(1, limit + 1):
+            keyframe = choice(KEYFRAMES)
+            cube = randrange(len(CUBES))
+            layout_seed = int(seeds.integers(2**63))
+            result = collect(sim, ik_data, keyframe, cube, *skill_args, rng=layout_seed)
+            if result is None:
+                continue
+            steps, meta = result
+            while (out / f"episode_{index:03d}").exists():
+                index += 1
+            save_episode(out, index, render_steps(steps), {**meta, "layout_seed": layout_seed})
+            saved += 1
+            print(f"{out}/episode_{index:03d} ({saved}/{episodes}, попытка {attempts})", flush=True)
             index += 1
-        save_episode(out, index, steps, meta)
-        saved += 1
-        index += 1
-        if saved == episodes:
-            break
+            if saved == episodes:
+                break
     print(f"{out} — попыток {attempts}, успешных эпизодов {saved} из {episodes}.", flush=True)
     return saved
 

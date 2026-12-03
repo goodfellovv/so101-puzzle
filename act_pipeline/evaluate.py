@@ -5,7 +5,6 @@ import json
 import math
 from pathlib import Path
 
-import mujoco
 import numpy as np
 import torch
 from lerobot.configs.policies import PreTrainedConfig
@@ -14,7 +13,9 @@ from lerobot.policies.factory import make_pre_post_processors
 from PIL import Image
 
 from act_pipeline import CAMERA_KEYS, SKILLS, STATE_KEY
-from expert_place import CARDINAL_YAWS, face_yaw, on_table, prepare_cube, top_face, upright, yaw_error
+from expert_place import (
+    XY_JITTER, YAW_JITTER, face_yaw, on_table, prepare_target_cube, reset_scatter, top_face, upright, yaw_error,
+)
 from sim import (
     CELL_CENTERS, CUBES, FACE_NORMALS, JOINTS, KEYFRAMES,
     POSITION_TOLERANCE, ROUNDING_TOLERANCE, YAW_TOLERANCE, Sim,
@@ -22,8 +23,6 @@ from sim import (
 
 EPISODES = 10
 SEED = 341727
-XY_JITTER = 0.008
-YAW_JITTER = math.radians(8)
 YAW_CENTER_TOLERANCE = 0.020
 
 
@@ -35,24 +34,12 @@ def sample_layout(sim, skill, rng):
     source_face = flip_faces(skill)[0] if skill.startswith("data/flip/") else None
     for _ in range(100):
         keyframe = KEYFRAMES[int(rng.integers(len(KEYFRAMES)))]
-        sim.reset(keyframe)
-        for name in CUBES:
-            joint = sim.data.joint(f"{name}_free")
-            joint.qpos[:2] += rng.uniform(-XY_JITTER, XY_JITTER, size=2)
-            half_angle = rng.uniform(-YAW_JITTER, YAW_JITTER) / 2
-            offset = np.array((math.cos(half_angle), 0.0, 0.0, math.sin(half_angle)))
-            mujoco.mju_mulQuat(joint.qpos[3:], offset, joint.qpos[3:].copy())
-        mujoco.mj_forward(sim.model, sim.data)
+        reset_scatter(sim, keyframe, rng)
         if source_face == 0:
             return keyframe
 
         cube = sim.data.body(CUBES[int(rng.integers(len(CUBES)))])
-        if source_face is not None:
-            face, yaw = source_face, face_yaw(cube, 0)
-        else:
-            face = int(rng.integers(len(FACE_NORMALS)))
-            yaw = rng.uniform(-math.pi, math.pi) if skill == "data/yaw" else rng.choice(CARDINAL_YAWS)
-        if prepare_cube(sim, cube, face, yaw):
+        if prepare_target_cube(sim, cube, rng, source_face=source_face, turn=skill == "data/yaw") is not None:
             return keyframe
     raise RuntimeError(f"Could not sample a valid starting layout for {skill}")
 

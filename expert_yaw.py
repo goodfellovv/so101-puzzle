@@ -1,7 +1,6 @@
 """Collect clockwise quarter-turns of a cube at its starting position."""
 
 import math
-from random import randrange, uniform
 
 import mujoco
 import numpy as np
@@ -15,24 +14,27 @@ from expert_place import (
     face_yaw,
     on_table,
     pick_and_set,
-    prepare_cube,
+    prepare_target_cube,
+    reset_scatter,
     table_height,
     top_face,
     yaw_error,
 )
-from sim import CUBES, FACE_NORMALS, ROUNDING_TOLERANCE, YAW_TOLERANCE, Sim
+from sim import CUBES, ROUNDING_TOLERANCE, YAW_TOLERANCE, Sim
 
 
 TURN = -math.pi / 2
 MAX_CENTER_DRIFT = 0.020
 
 
-def collect_episode(sim, ik_data, keyframe, cube_number):
-    sim.reset(keyframe)
+def collect_episode(sim, ik_data, keyframe, cube_number, *, rng=None):
+    rng = np.random.default_rng(rng)
+    reset_scatter(sim, keyframe, rng)
     cube = sim.data.body(CUBES[cube_number])
-    face = randrange(len(FACE_NORMALS))
-    if not prepare_cube(sim, cube, face, uniform(-math.pi, math.pi)):
+    prepared = prepare_target_cube(sim, cube, rng, turn=True)
+    if prepared is None:
         return None
+    face, _ = prepared
 
     yaw_before = face_yaw(cube, face)
     center = cube.xpos.copy()
