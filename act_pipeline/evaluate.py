@@ -8,7 +8,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 import torch
-from lerobot.policies.act.configuration_act import ACTConfig
+from lerobot.configs.policies import PreTrainedConfig
 from lerobot.policies.act.modeling_act import ACTPolicy
 from lerobot.policies.factory import make_pre_post_processors
 from PIL import Image
@@ -158,7 +158,7 @@ def evaluate_skill(sim, skill, checkpoint, device, seed):
         raise ValueError(f"Wrong checkpoint for {skill}: {checkpoint}")
     size = tuple(source["image_size"])
     horizon = math.ceil(1.25 * (source["max_episode_steps"] + 1))
-    config = ACTConfig.from_pretrained(checkpoint, cli_overrides=[f"--device={device}"])
+    config = PreTrainedConfig.from_pretrained(checkpoint, cli_overrides=[f"--device={device}"])
     policy = ACTPolicy.from_pretrained(checkpoint, config=config, strict=True)
     preprocessor, postprocessor = make_pre_post_processors(
         policy_cfg=config, pretrained_path=str(checkpoint),
