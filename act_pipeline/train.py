@@ -102,7 +102,11 @@ def main():
     parser.add_argument("--runs", type=Path, required=True)
     parser.add_argument("--models", type=Path, required=True)
     parser.add_argument("--skill", action="append", choices=SKILLS, help="Repeat to select specific folders")
+    parser.add_argument("--dataset-revision", default=DATASET_REVISION, help="Expected raw dataset revision")
+    parser.add_argument("--episodes", type=int, default=60, help="Expected episodes per selected skill")
     args = parser.parse_args()
+    if args.episodes < 1:
+        parser.error("--episodes must be positive")
     if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
         parser.error("training requires a CUDA GPU with bfloat16 support")
 
@@ -115,8 +119,8 @@ def main():
         provenance = json.loads((datasets / skill / "source.json").read_text())
         if (
             provenance["dataset_folder"] != skill
-            or provenance["revision"] != DATASET_REVISION
-            or provenance["episodes"] != 60
+            or provenance["revision"] != args.dataset_revision
+            or provenance["episodes"] != args.episodes
             or provenance["image_size"] != [640, 480]
         ):
             raise ValueError(f"Unexpected source dataset for {skill}")

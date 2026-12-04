@@ -40,19 +40,21 @@ def image_path(source, resized, size):
     return str(resized)
 
 
-def convert_folder(source_root, output_root, skill, size):
+def convert_folder(source_root, output_root, skill, size, *, revision=DATASET_REVISION, dataset_prefix=None):
     source = source_root / skill
     output = output_root / skill
     provenance = {
         "repo_id": DATASET_REPO,
-        "revision": DATASET_REVISION,
+        "revision": revision,
         "dataset_folder": skill,
         "image_size": list(size),
         "action_offset": 1,
     }
+    if dataset_prefix and dataset_prefix.strip("/"):
+        provenance["dataset_path"] = f"{dataset_prefix.strip('/')}/{skill}"
     if output.exists():
         saved = json.loads((output / "source.json").read_text())
-        if any(saved[key] != value for key, value in provenance.items()):
+        if any(saved.get(key) != value for key, value in provenance.items()):
             raise ValueError(f"This output was produced with a different source or image size: {output}")
         print(f"{skill}: already converted", flush=True)
         return
@@ -113,13 +115,18 @@ def main():
     parser.add_argument("--raw", required=True, type=Path, help="Root of the raw HF dataset checkout")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--skill", action="append", choices=SKILLS, help="Repeat to select specific folders")
+    parser.add_argument("--dataset-revision", default=DATASET_REVISION, help="Hub revision for the raw checkout")
+    parser.add_argument("--dataset-prefix", help="Hub folder containing the selected raw skill folders")
     parser.add_argument("--image-size", nargs=2, type=int, default=(WIDTH, HEIGHT), metavar=("WIDTH", "HEIGHT"))
     args = parser.parse_args()
     width, height = args.image_size
     if width <= 0 or height <= 0 or width > WIDTH or height > HEIGHT or width * HEIGHT != height * WIDTH:
         parser.error("--image-size must preserve the camera aspect ratio and fit inside 640×480")
     for skill in args.skill or SKILLS:
-        convert_folder(args.raw.resolve(), args.output.resolve(), skill, (width, height))
+        convert_folder(
+            args.raw.resolve(), args.output.resolve(), skill, (width, height),
+            revision=args.dataset_revision, dataset_prefix=args.dataset_prefix,
+        )
 
 
 if __name__ == "__main__":

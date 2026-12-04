@@ -1,7 +1,9 @@
 """Collect single pushes from face 0 to a side face or from a side face to face 1."""
 
 import math
+from functools import partial
 from itertools import product
+from pathlib import Path
 
 import mujoco
 import numpy as np
@@ -106,12 +108,26 @@ def flip_plan(sim, ik_data, cube, face_from, face_to):
     return None
 
 
-def collect_episode(sim, ik_data, keyframe, cube_number, face_from, face_to, *, rng=None):
+def park_other_cubes(sim, cube_number):
+    """Keep the selected cube on the table and move the others beyond both cameras."""
+    offstage_x = 1 + 2 * sim.model.vis.map.zfar * sim.model.stat.extent
+    for index, name in enumerate(CUBES):
+        if index != cube_number:
+            sim.data.joint(f"{name}_free").qpos[0] = offstage_x + index
+    mujoco.mj_forward(sim.model, sim.data)
+
+
+def collect_episode(sim, ik_data, keyframe, cube_number, face_from, face_to, *, rng=None, single_cube=False):
     if (face_from, face_to) not in FLIP_PAIRS:
         return None
     rng = np.random.default_rng(rng)
     reset_scatter(sim, keyframe, rng)
     cube = sim.data.body(CUBES[cube_number])
+    meta = dict(keyframe=keyframe, cube=cube_number, face_from=face_from, face_to=face_to)
+    if single_cube:
+        park_other_cubes(sim, cube_number)
+        meta["cubes_on_table"] = 1
+        meta["initial_pose"] = {"center_m": cube.xpos.tolist(), "quaternion_wxyz": cube.xquat.tolist()}
     if face_from != 0 and prepare_target_cube(sim, cube, rng, source_face=face_from) is None:
         return None
     if top_face(cube) != face_from:
@@ -139,27 +155,33 @@ def collect_episode(sim, ik_data, keyframe, cube_number, face_from, face_to, *, 
     hold(sim, retreat, steps, ticks=FALL_TICKS)
     if not upright(cube, face_to) or not on_table(sim, cube):
         return None
-    return steps, dict(keyframe=keyframe, cube=cube_number, face_from=face_from, face_to=face_to)
+    return steps, meta
 
 
 def main():
     parser = dataset_parser(__doc__, "data/flip")
+    parser.set_defaults(out=None)
     parser.add_argument("--face-from", type=int)
     parser.add_argument("--face-to", type=int)
+    parser.add_argument("--single-cube", action="store_true", help="collect the isolated 0 to 3 experiment")
     args = parser.parse_args()
     limit = attempt_limit(parser, args)
     pair = (args.face_from, args.face_to)
     if pair != (None, None) and pair not in FLIP_PAIRS:
         parser.error("give both faces for a flip from 0 to 2–5 or from 2–5 to 1")
+    if args.single_cube and pair != (0, 3):
+        parser.error("--single-cube requires --face-from 0 --face-to 3")
     pairs = FLIP_PAIRS if pair == (None, None) else (pair,)
+    out = args.out or Path("outputs/flip-0-to-3-single-cube/raw/data/flip" if args.single_cube else "data/flip")
+    collect = partial(collect_episode, single_cube=args.single_cube)
 
     sim = Sim()
     try:
         ik_data = mujoco.MjData(sim.model)
         saved = sum(
             collect_dataset(
-                sim, ik_data, args.out / f"{face_from}_to_{face_to}", args.episodes, limit,
-                collect_episode, face_from, face_to,
+                sim, ik_data, out / f"{face_from}_to_{face_to}", args.episodes, limit,
+                collect, face_from, face_to,
             )
             for face_from, face_to in pairs
         )

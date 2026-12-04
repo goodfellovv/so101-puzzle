@@ -139,12 +139,12 @@ def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng)
     }
 
 
-def evaluate_skill(sim, skill, checkpoint, device, seed):
+def evaluate_skill(sim, skill, checkpoint, device, seed, *, horizon_steps=None):
     source = json.loads((checkpoint / "source.json").read_text())
     if source["dataset_folder"] != skill:
         raise ValueError(f"Wrong checkpoint for {skill}: {checkpoint}")
     size = tuple(source["image_size"])
-    horizon = math.ceil(1.25 * (source["max_episode_steps"] + 1))
+    horizon = horizon_steps if horizon_steps is not None else math.ceil(1.25 * (source["max_episode_steps"] + 1))
     config = PreTrainedConfig.from_pretrained(checkpoint, cli_overrides=[f"--device={device}"])
     policy = ACTPolicy.from_pretrained(checkpoint, config=config, strict=True)
     preprocessor, postprocessor = make_pre_post_processors(
@@ -172,8 +172,11 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--device", default="cuda", choices=("cuda", "cpu"))
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--horizon-steps", type=int, help="Reuse a previous evaluation horizon")
     parser.add_argument("--skill", action="append", choices=SKILLS, help="Repeat to select specific folders")
     args = parser.parse_args()
+    if args.horizon_steps is not None and args.horizon_steps < 1:
+        parser.error("--horizon-steps must be positive")
     torch.set_num_threads(1)
     results = {
         "seed": args.seed, "xy_jitter_m": XY_JITTER, "yaw_jitter_deg": math.degrees(YAW_JITTER),
@@ -182,7 +185,9 @@ def main():
     sim = Sim()
     try:
         for skill in args.skill or SKILLS:
-            results["policies"][skill] = evaluate_skill(sim, skill, args.models / skill, args.device, args.seed)
+            results["policies"][skill] = evaluate_skill(
+                sim, skill, args.models / skill, args.device, args.seed, horizon_steps=args.horizon_steps,
+            )
     finally:
         sim.close()
     args.output.parent.mkdir(parents=True, exist_ok=True)
