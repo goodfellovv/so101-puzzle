@@ -47,6 +47,17 @@ def sample_layout(sim, skill, rng):
     raise RuntimeError(f"Could not sample a valid starting layout for {skill}")
 
 
+def evaluation_rng(skill, seed, episode):
+    return np.random.default_rng([seed, SKILLS.index(skill), episode])
+
+
+def sample_single_cube_layout(sim, skill, rng):
+    keyframe = sample_layout(sim, skill, rng)
+    cube_number = int(rng.integers(len(CUBES)))
+    park_other_cubes(sim, cube_number)
+    return keyframe, cube_number
+
+
 def cube_poses(sim, names=CUBES):
     poses = {}
     for name in names:
@@ -122,14 +133,14 @@ def initial_observation(sim):
 
 @torch.inference_mode()
 def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, *, single_cube=False):
-    keyframe = sample_layout(sim, skill, rng)
     names = CUBES
     cube = None
     if single_cube:
-        cube_number = int(rng.integers(len(CUBES)))
-        park_other_cubes(sim, cube_number)
+        keyframe, cube_number = sample_single_cube_layout(sim, skill, rng)
         names = (CUBES[cube_number],)
         cube = sim.data.body(names[0])
+    else:
+        keyframe = sample_layout(sim, skill, rng)
     initial = cube_poses(sim, names)
     frames, qpos = initial_observation(sim)
     policy.reset()
@@ -179,7 +190,7 @@ def evaluate_skill(
     )
     trials = []
     for episode in range(EPISODES):
-        rng = np.random.default_rng([seed, SKILLS.index(skill), episode])
+        rng = evaluation_rng(skill, seed, episode)
         trial = rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, single_cube=single_cube)
         trials.append({"episode": episode, **trial})
         print(f"{skill}: {episode + 1}/{EPISODES}, success={trial['success']}", flush=True)

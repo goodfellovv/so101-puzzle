@@ -101,8 +101,11 @@ class FlipIK:
         return bool(np.all(roots == self.arm_root) or (self.table in contact.geom and self.arm_root in roots))
 
 
-def grasp_waypoints(ik, start, yaw, table, parked):
-    for edge_offset, pitch_offset, yaw_offset in product((0.0, 0.010), PICK_PITCH_OFFSETS, PICK_YAW_OFFSETS):
+def grasp_waypoints(
+    ik, start, yaw, table, parked, *, edge_offsets=(0.0, 0.010), pitch_offsets=PICK_PITCH_OFFSETS,
+    yaw_offsets=PICK_YAW_OFFSETS, hover_heights=HOVER_HEIGHTS,
+):
+    for edge_offset, pitch_offset, yaw_offset in product(edge_offsets, pitch_offsets, yaw_offsets):
         pitch = DOWN + pitch_offset
         jaw_yaw = yaw + DOWN + yaw_offset
         rotation = down_rotation(jaw_yaw)
@@ -113,7 +116,7 @@ def grasp_waypoints(ik, start, yaw, table, parked):
             if grip is None:
                 continue
             ray = ik.data.site("gripperframe").xmat.reshape(3, 3)[:, 0].copy()
-            for height in HOVER_HEIGHTS:
+            for height in hover_heights:
                 hover = pick + (table + height - pick[2]) / ray[2] * ray
                 above = ik.pick(hover, pitch, jaw_yaw, opening, grip)
                 if above is not None and abs(above[4] - grip[4]) < math.pi:
@@ -133,7 +136,9 @@ def move_gripper(sim, steps, target, ticks, *, check=None, interpolate=True):
     return True
 
 
-def flip_with_grasp(sim, ik, cube, above, pick, pick_position):
+def flip_with_grasp(
+    sim, ik, cube, above, pick, pick_position, *, align_xz=(ALIGN_X, ALIGN_Z), tilt_arc=TILT_ARC, set_pitch=None,
+):
     steps = []
     start = cube.xpos.copy()
     start_yaw = face_yaw(cube, 0)
@@ -180,7 +185,8 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position):
     if abs(roll_delta) > math.radians(22) or abs(end_pitch) > math.radians(15):
         return None
     roll = -DOWN - ik.neutral_yaw + roll_delta
-    aligned = ik.solve(ALIGN_X, table + ALIGN_Z, DOWN + end_pitch, roll, CLOSED, lift)
+    align_x, align_z = align_xz
+    aligned = ik.solve(align_x, table + align_z, DOWN + end_pitch, roll, CLOSED, lift)
     if aligned is None or not move_gripper(sim, steps, aligned, 17, check=held_in_air):
         return None
     if not move_gripper(sim, steps, aligned, 3, check=held_in_air):
@@ -192,8 +198,8 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position):
     for tick in range(1, 35):
         fraction = tick / 34
         blend = fraction**2 * (3 - 2 * fraction)
-        x = ALIGN_X + blend * (SET_X - ALIGN_X)
-        z = ALIGN_Z + blend * (TILT_Z - ALIGN_Z) + TILT_ARC * math.sin(math.pi * blend)
+        x = align_x + blend * (SET_X - align_x)
+        z = align_z + blend * (TILT_Z - align_z) + tilt_arc * math.sin(math.pi * blend)
         pitch = end_pitch + (1 - blend) * DOWN
         action = ik.solve(x, table + z, pitch, roll, CLOSED, action)
         if action is None or not move_gripper(sim, steps, action, 1, check=held_in_air):
@@ -208,16 +214,26 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position):
 
     # Lower the held cube by its measured height, with a small allowance for table contact.
     set_z = site.xpos[2] + table + CUBE_WIDTH / 2 - cube.xpos[2]
-    lowered = ik.solve(SET_X, set_z, end_pitch, roll, CLOSED, action)
+    if set_pitch is None:
+        set_pitch = end_pitch
+    else:
+        # A horizontal wrist can clear the table after an inclined pickup. Account for the
+        # rotated cube's bottom corner so the jaws still open only upon table contact.
+        ray = site.xmat.reshape(3, 3)[:, 0]
+        correction = set_pitch - math.atan2(-ray[2], ray[0])
+        vertical = np.array((-math.sin(correction), 0.0, math.cos(correction)))
+        half_height = CUBE_WIDTH / 2 * np.abs(vertical @ cube.xmat.reshape(3, 3)).sum()
+        set_z = table + half_height - vertical @ (cube.xpos - site.xpos) - 0.0004
+    lowered = ik.solve(SET_X, set_z, set_pitch, roll, CLOSED, action)
     if lowered is None or not move_gripper(sim, steps, lowered, 11, check=grasped):
         return None
-    if not move_gripper(sim, steps, lowered, 3, check=grasped) or not on_table(sim, cube):
+    if not move_gripper(sim, steps, lowered, 3, check=grasped) or top_face(cube) != 3 or not on_table(sim, cube):
         return None
     release_step = len(steps)
     released = lowered.copy()
     released[-1] = OPEN
     move_gripper(sim, steps, released, 8, interpolate=False)
-    retreat = ik.solve(SET_X - 0.022, table + 0.049, end_pitch, roll, OPEN, released)
+    retreat = ik.solve(SET_X - 0.022, table + 0.049, set_pitch, roll, OPEN, released)
     if retreat is None:
         return None
     move_gripper(sim, steps, retreat, 9)
@@ -237,15 +253,15 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position):
     }
 
 
-def collect_grasp_flip(sim, ik_data, cube):
+def collect_grasp_flip(sim, ik_data, cube, *, pickup_options=None, turn_options=None):
     initial = mujoco.MjData(sim.model)
     mujoco.mj_copyData(initial, sim.model, sim.data)
     ik_data.qpos[:] = initial.qpos
     ik = FlipIK(sim.model, ik_data)
     start, yaw, table = cube.xpos.copy(), face_yaw(cube, 0), table_height(sim)
-    for above, pick, pick_position in grasp_waypoints(ik, start, yaw, table, initial.ctrl.copy()):
+    for above, pick, pick_position in grasp_waypoints(ik, start, yaw, table, initial.ctrl.copy(), **(pickup_options or {})):
         mujoco.mj_copyData(sim.data, sim.model, initial)
-        result = flip_with_grasp(sim, ik, cube, above, pick, pick_position)
+        result = flip_with_grasp(sim, ik, cube, above, pick, pick_position, **(turn_options or {}))
         if result is not None:
             return result
     return None
