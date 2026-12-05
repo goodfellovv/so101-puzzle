@@ -1,4 +1,4 @@
-"""Collect single pushes from face 0 to a side face or from a side face to face 1."""
+"""Collect adjacent-face cube flips, including the isolated 0 to 3 grasp."""
 
 import math
 from functools import partial
@@ -8,6 +8,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from expert_flip_grasp import collect_grasp_flip
 from expert_place import (
     CLOSED,
     CUBE_WIDTH,
@@ -118,7 +119,8 @@ def park_other_cubes(sim, cube_number):
 
 
 def collect_episode(sim, ik_data, keyframe, cube_number, face_from, face_to, *, rng=None, single_cube=False):
-    if (face_from, face_to) not in FLIP_PAIRS:
+    pair = (face_from, face_to)
+    if pair not in FLIP_PAIRS or (single_cube and pair != (0, 3)):
         return None
     rng = np.random.default_rng(rng)
     reset_scatter(sim, keyframe, rng)
@@ -128,6 +130,13 @@ def collect_episode(sim, ik_data, keyframe, cube_number, face_from, face_to, *, 
         park_other_cubes(sim, cube_number)
         meta["cubes_on_table"] = 1
         meta["initial_pose"] = {"center_m": cube.xpos.tolist(), "quaternion_wxyz": cube.xquat.tolist()}
+        if not upright(cube, 0):
+            return None
+        result = collect_grasp_flip(sim, ik_data, cube)
+        if result is None:
+            return None
+        steps, motion = result
+        return steps, {**meta, **motion}
     if face_from != 0 and prepare_target_cube(sim, cube, rng, source_face=face_from) is None:
         return None
     if top_face(cube) != face_from:
@@ -163,7 +172,7 @@ def main():
     parser.set_defaults(out=None)
     parser.add_argument("--face-from", type=int)
     parser.add_argument("--face-to", type=int)
-    parser.add_argument("--single-cube", action="store_true", help="collect the isolated 0 to 3 experiment")
+    parser.add_argument("--single-cube", action="store_true", help="collect the isolated 0 to 3 grasp experiment")
     args = parser.parse_args()
     limit = attempt_limit(parser, args)
     pair = (args.face_from, args.face_to)
@@ -172,7 +181,9 @@ def main():
     if args.single_cube and pair != (0, 3):
         parser.error("--single-cube requires --face-from 0 --face-to 3")
     pairs = FLIP_PAIRS if pair == (None, None) else (pair,)
-    out = args.out or Path("outputs/flip-0-to-3-single-cube/raw/data/flip" if args.single_cube else "data/flip")
+    out = args.out or Path("outputs/flip-0-to-3-grasp/raw/data/flip" if args.single_cube else "data/flip")
+    if args.single_cube and (out / "0_to_3").resolve() == Path("data/flip/0_to_3").resolve():
+        parser.error("--single-cube needs an output folder separate from data/flip/0_to_3")
     collect = partial(collect_episode, single_cube=args.single_cube)
 
     sim = Sim()

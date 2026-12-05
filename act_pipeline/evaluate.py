@@ -13,8 +13,10 @@ from lerobot.policies.factory import make_pre_post_processors
 from PIL import Image
 
 from act_pipeline import CAMERA_KEYS, SKILLS, STATE_KEY
+from expert_flip import park_other_cubes
 from expert_place import (
-    XY_JITTER, YAW_JITTER, face_yaw, on_table, prepare_target_cube, reset_scatter, top_face, upright, yaw_error,
+    XY_JITTER, YAW_JITTER, face_yaw, has_grasp, on_table, prepare_target_cube, reset_scatter, top_face, upright,
+    yaw_error,
 )
 from sim import (
     CELL_CENTERS, CUBES, FACE_NORMALS, JOINTS, KEYFRAMES,
@@ -24,6 +26,7 @@ from sim import (
 EPISODES = 10
 SEED = 341727
 YAW_CENTER_TOLERANCE = 0.020
+SINGLE_CUBE_FLIP = "data/flip/0_to_3"
 
 
 def flip_faces(skill):
@@ -44,9 +47,9 @@ def sample_layout(sim, skill, rng):
     raise RuntimeError(f"Could not sample a valid starting layout for {skill}")
 
 
-def cube_poses(sim):
+def cube_poses(sim, names=CUBES):
     poses = {}
-    for name in CUBES:
+    for name in names:
         body = sim.data.body(name)
         face = top_face(body)
         poses[name] = {"center_m": body.xpos.tolist(), "face_up": face, "yaw_rad": face_yaw(body, face)}
@@ -118,34 +121,57 @@ def initial_observation(sim):
 
 
 @torch.inference_mode()
-def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng):
+def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, *, single_cube=False):
     keyframe = sample_layout(sim, skill, rng)
-    initial = cube_poses(sim)
+    names = CUBES
+    cube = None
+    if single_cube:
+        cube_number = int(rng.integers(len(CUBES)))
+        park_other_cubes(sim, cube_number)
+        names = (CUBES[cube_number],)
+        cube = sim.data.body(names[0])
+    initial = cube_poses(sim, names)
     frames, qpos = initial_observation(sim)
     policy.reset()
     preprocessor.reset()
     postprocessor.reset()
+    lifted_face_zero = False
+    flipped_in_grasp = False
     for _ in range(horizon):
         batch = preprocessor(observation(frames, qpos, size))
         action = postprocessor(policy.select_action(batch)).squeeze(0).numpy()
         frames, qpos, _ = sim.step(action)
+        if cube is not None:
+            if has_grasp(sim, cube) and not on_table(sim, cube):
+                lifted_face_zero |= top_face(cube) == 0
+                flipped_in_grasp |= lifted_face_zero and upright(cube, 3)
+            else:
+                lifted_face_zero = False
     by_cube = score(sim, skill, initial)
-    return {
+    trial = {
         "success": any(result["success"] for result in by_cube.values()),
         "base_keyframe": keyframe,
         "initial_poses": initial,
-        "final_poses": cube_poses(sim),
+        "final_poses": cube_poses(sim, names),
         "by_cube": by_cube,
     }
+    if single_cube:
+        trial["flipped_in_grasp"] = bool(flipped_in_grasp)
+    return trial
 
 
-def evaluate_skill(sim, skill, checkpoint, device, seed, *, horizon_steps=None):
+def evaluate_skill(
+    sim, skill, checkpoint, device, seed, *, horizon_steps=None, single_cube=False, temporal_ensemble_coeff=None,
+):
     source = json.loads((checkpoint / "source.json").read_text())
     if source["dataset_folder"] != skill:
         raise ValueError(f"Wrong checkpoint for {skill}: {checkpoint}")
     size = tuple(source["image_size"])
     horizon = horizon_steps if horizon_steps is not None else math.ceil(1.25 * (source["max_episode_steps"] + 1))
-    config = PreTrainedConfig.from_pretrained(checkpoint, cli_overrides=[f"--device={device}"])
+    overrides = [f"--device={device}"]
+    if temporal_ensemble_coeff is not None:
+        overrides.extend(["--n_action_steps=1", f"--temporal_ensemble_coeff={temporal_ensemble_coeff}"])
+    config = PreTrainedConfig.from_pretrained(checkpoint, cli_overrides=overrides)
     policy = ACTPolicy.from_pretrained(checkpoint, config=config, strict=True)
     preprocessor, postprocessor = make_pre_post_processors(
         policy_cfg=config, pretrained_path=str(checkpoint),
@@ -154,16 +180,21 @@ def evaluate_skill(sim, skill, checkpoint, device, seed, *, horizon_steps=None):
     trials = []
     for episode in range(EPISODES):
         rng = np.random.default_rng([seed, SKILLS.index(skill), episode])
-        trial = rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng)
+        trial = rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, single_cube=single_cube)
         trials.append({"episode": episode, **trial})
         print(f"{skill}: {episode + 1}/{EPISODES}, success={trial['success']}", flush=True)
-    return {
+    result = {
         "dataset_folder": skill,
         "successes": sum(trial["success"] for trial in trials),
         "episodes": EPISODES,
         "horizon_steps": horizon,
         "trials": trials,
     }
+    if single_cube:
+        result.update(cubes_on_table=1, flips_in_grasp=sum(trial["flipped_in_grasp"] for trial in trials))
+    if temporal_ensemble_coeff is not None:
+        result.update(n_action_steps=config.n_action_steps, temporal_ensemble_coeff=config.temporal_ensemble_coeff)
+    return result
 
 
 def main():
@@ -174,9 +205,17 @@ def main():
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--horizon-steps", type=int, help="Reuse a previous evaluation horizon")
     parser.add_argument("--skill", action="append", choices=SKILLS, help="Repeat to select specific folders")
+    parser.add_argument("--single-cube", action="store_true", help="Keep one cube on the table for the 0 to 3 flip")
+    parser.add_argument("--temporal-ensemble-coeff", type=float, help="Predict a new chunk at every step and average")
     args = parser.parse_args()
     if args.horizon_steps is not None and args.horizon_steps < 1:
         parser.error("--horizon-steps must be positive")
+    if args.single_cube and args.skill != [SINGLE_CUBE_FLIP]:
+        parser.error(f"--single-cube requires --skill {SINGLE_CUBE_FLIP}")
+    if args.temporal_ensemble_coeff is not None and (
+        not math.isfinite(args.temporal_ensemble_coeff) or args.temporal_ensemble_coeff < 0
+    ):
+        parser.error("--temporal-ensemble-coeff must be finite and nonnegative")
     torch.set_num_threads(1)
     results = {
         "seed": args.seed, "xy_jitter_m": XY_JITTER, "yaw_jitter_deg": math.degrees(YAW_JITTER),
@@ -187,6 +226,7 @@ def main():
         for skill in args.skill or SKILLS:
             results["policies"][skill] = evaluate_skill(
                 sim, skill, args.models / skill, args.device, args.seed, horizon_steps=args.horizon_steps,
+                single_cube=args.single_cube, temporal_ensemble_coeff=args.temporal_ensemble_coeff,
             )
     finally:
         sim.close()
