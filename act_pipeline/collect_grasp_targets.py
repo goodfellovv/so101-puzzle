@@ -49,8 +49,8 @@ def reference_starts(reference):
     return starts
 
 
-def target_layout(sim, episode, offset_xy=(0.0, 0.0), offset_yaw=0.0):
-    rng = evaluation_rng(SINGLE_CUBE_FLIP, SEED, episode)
+def target_layout(sim, episode, offset_xy=(0.0, 0.0), offset_yaw=0.0, *, seed=SEED):
+    rng = evaluation_rng(SINGLE_CUBE_FLIP, seed, episode)
     keyframe, cube_number = sample_single_cube_layout(sim, SINGLE_CUBE_FLIP, rng)
     name = CUBES[cube_number]
     joint = sim.data.joint(f"{name}_free")

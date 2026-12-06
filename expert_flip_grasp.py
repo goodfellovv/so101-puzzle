@@ -136,8 +136,17 @@ def move_gripper(sim, steps, target, ticks, *, check=None, interpolate=True):
     return True
 
 
+def attitude_for_flip(ik, site, cube):
+    normal = cube.xmat.reshape(3, 3) @ FACE_NORMALS[3]
+    local = site.xmat.reshape(3, 3).T @ normal
+    roll_delta = math.atan2(local[2], local[1])
+    end_pitch = -math.asin(float(np.clip(local[0], -1, 1)))
+    return -DOWN - ik.neutral_yaw + roll_delta, end_pitch, roll_delta
+
+
 def flip_with_grasp(
     sim, ik, cube, above, pick, pick_position, *, align_xz=(ALIGN_X, ALIGN_Z), tilt_arc=TILT_ARC, set_pitch=None,
+    max_pitch_trim=math.radians(15), tilt_height=TILT_Z, refine_alignment=False,
 ):
     steps = []
     start = cube.xpos.copy()
@@ -178,19 +187,24 @@ def flip_with_grasp(
         return None
     lift_step = len(steps) - 1
     # Align in the arm's front plane, accounting for the pose of the cube in the jaws.
-    cube_normal = cube.xmat.reshape(3, 3) @ FACE_NORMALS[3]
-    local_normal = site.xmat.reshape(3, 3).T @ cube_normal
-    roll_delta = math.atan2(local_normal[2], local_normal[1])
-    end_pitch = -math.asin(float(np.clip(local_normal[0], -1, 1)))
-    if abs(roll_delta) > math.radians(22) or abs(end_pitch) > math.radians(15):
+    roll, end_pitch, roll_delta = attitude_for_flip(ik, site, cube)
+    if abs(roll_delta) > math.radians(22) or abs(end_pitch) > max_pitch_trim:
         return None
-    roll = -DOWN - ik.neutral_yaw + roll_delta
     align_x, align_z = align_xz
     aligned = ik.solve(align_x, table + align_z, DOWN + end_pitch, roll, CLOSED, lift)
     if aligned is None or not move_gripper(sim, steps, aligned, 17, check=held_in_air):
         return None
     if not move_gripper(sim, steps, aligned, 3, check=held_in_air):
         return None
+    if refine_alignment:
+        # A long change of wrist roll can shift the cube slightly in the jaws. Re-measure
+        # it while it is still supported by both jaws before starting the 90° turn.
+        roll, end_pitch, roll_delta = attitude_for_flip(ik, site, cube)
+        if abs(roll_delta) > math.radians(22) or abs(end_pitch) > max_pitch_trim:
+            return None
+        aligned = ik.solve(align_x, table + align_z, DOWN + end_pitch, roll, CLOSED, aligned)
+        if aligned is None or not move_gripper(sim, steps, aligned, 6, check=held_in_air, interpolate=False):
+            return None
 
     tilt_step = len(steps)
     down_axis = site.xmat.reshape(3, 3)[:, 0].copy()
@@ -199,7 +213,7 @@ def flip_with_grasp(
         fraction = tick / 34
         blend = fraction**2 * (3 - 2 * fraction)
         x = align_x + blend * (SET_X - align_x)
-        z = align_z + blend * (TILT_Z - align_z) + tilt_arc * math.sin(math.pi * blend)
+        z = align_z + blend * (tilt_height - align_z) + tilt_arc * math.sin(math.pi * blend)
         pitch = end_pitch + (1 - blend) * DOWN
         action = ik.solve(x, table + z, pitch, roll, CLOSED, action)
         if action is None or not move_gripper(sim, steps, action, 1, check=held_in_air):
