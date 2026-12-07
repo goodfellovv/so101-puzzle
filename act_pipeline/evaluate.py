@@ -13,38 +13,18 @@ from lerobot.policies.factory import make_pre_post_processors
 from PIL import Image
 
 from act_pipeline import CAMERA_KEYS, SKILLS, STATE_KEY
-from expert_flip import park_other_cubes
+from act_pipeline.layout import flip_faces, sample_layout
 from expert_place import (
-    XY_JITTER, YAW_JITTER, face_yaw, has_grasp, on_table, prepare_target_cube, reset_scatter, top_face, upright,
-    yaw_error,
+    XY_JITTER, YAW_JITTER, face_yaw, has_grasp, on_table, top_face, upright, yaw_error,
 )
 from sim import (
-    CELL_CENTERS, CUBES, FACE_NORMALS, JOINTS, KEYFRAMES,
+    CELL_CENTERS, CUBES, FACE_NORMALS, JOINTS,
     POSITION_TOLERANCE, ROUNDING_TOLERANCE, YAW_TOLERANCE, Sim,
 )
 
 EPISODES = 10
 SEED = 341727
 YAW_CENTER_TOLERANCE = 0.020
-SINGLE_CUBE_FLIP = "data/flip/0_to_3"
-
-
-def flip_faces(skill):
-    return tuple(map(int, skill.rsplit("/", 1)[-1].split("_to_")))
-
-
-def sample_layout(sim, skill, rng):
-    source_face = flip_faces(skill)[0] if skill.startswith("data/flip/") else None
-    for _ in range(100):
-        keyframe = KEYFRAMES[int(rng.integers(len(KEYFRAMES)))]
-        reset_scatter(sim, keyframe, rng)
-        if source_face == 0:
-            return keyframe
-
-        cube = sim.data.body(CUBES[int(rng.integers(len(CUBES)))])
-        if prepare_target_cube(sim, cube, rng, source_face=source_face, turn=skill == "data/yaw") is not None:
-            return keyframe
-    raise RuntimeError(f"Could not sample a valid starting layout for {skill}")
 
 
 def cube_poses(sim, names=CUBES):
@@ -122,20 +102,21 @@ def initial_observation(sim):
 
 @torch.inference_mode()
 def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, *, single_cube=False):
-    keyframe = sample_layout(sim, skill, rng)
     names = CUBES
     cube = None
     if single_cube:
-        cube_number = int(rng.integers(len(CUBES)))
-        park_other_cubes(sim, cube_number)
+        keyframe, cube_number = sample_layout(sim, skill, rng, single_cube=True)
         names = (CUBES[cube_number],)
         cube = sim.data.body(names[0])
+        source_face, target_face = flip_faces(skill)
+    else:
+        keyframe = sample_layout(sim, skill, rng)
     initial = cube_poses(sim, names)
     frames, qpos = initial_observation(sim)
     policy.reset()
     preprocessor.reset()
     postprocessor.reset()
-    lifted_face_zero = False
+    lifted_source_face = False
     flipped_in_grasp = False
     for _ in range(horizon):
         batch = preprocessor(observation(frames, qpos, size))
@@ -143,10 +124,10 @@ def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng,
         frames, qpos, _ = sim.step(action)
         if cube is not None:
             if has_grasp(sim, cube) and not on_table(sim, cube):
-                lifted_face_zero |= top_face(cube) == 0
-                flipped_in_grasp |= lifted_face_zero and upright(cube, 3)
+                lifted_source_face |= top_face(cube) == source_face
+                flipped_in_grasp |= lifted_source_face and upright(cube, target_face)
             else:
-                lifted_face_zero = False
+                lifted_source_face = False
     by_cube = score(sim, skill, initial)
     trial = {
         "success": any(result["success"] for result in by_cube.values()),
@@ -205,13 +186,13 @@ def main():
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--horizon-steps", type=int, help="Reuse a previous evaluation horizon")
     parser.add_argument("--skill", action="append", choices=SKILLS, help="Repeat to select specific folders")
-    parser.add_argument("--single-cube", action="store_true", help="Keep one cube on the table for the 0 to 3 flip")
+    parser.add_argument("--single-cube", action="store_true", help="Keep one cube on the table for selected flips")
     parser.add_argument("--temporal-ensemble-coeff", type=float, help="Predict a new chunk at every step and average")
     args = parser.parse_args()
     if args.horizon_steps is not None and args.horizon_steps < 1:
         parser.error("--horizon-steps must be positive")
-    if args.single_cube and args.skill != [SINGLE_CUBE_FLIP]:
-        parser.error(f"--single-cube requires --skill {SINGLE_CUBE_FLIP}")
+    if args.single_cube and (not args.skill or any(not skill.startswith("data/flip/") for skill in args.skill)):
+        parser.error("--single-cube requires one or more flip skills")
     if args.temporal_ensemble_coeff is not None and (
         not math.isfinite(args.temporal_ensemble_coeff) or args.temporal_ensemble_coeff < 0
     ):
