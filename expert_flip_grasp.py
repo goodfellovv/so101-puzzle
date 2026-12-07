@@ -103,14 +103,17 @@ class FlipIK:
         return bool(np.all(roots == self.arm_root) or (self.table in contact.geom and self.arm_root in roots))
 
 
-def grasp_waypoints(ik, start, yaw, table, parked, pitch_offsets=PICK_PITCH_OFFSETS, yaw_offsets=PICK_YAW_OFFSETS):
-    for edge_offset, pitch_offset, yaw_offset in product((0.0, 0.010), pitch_offsets, yaw_offsets):
+def grasp_waypoints(
+    ik, start, yaw, table, parked, pitch_offsets=PICK_PITCH_OFFSETS, yaw_offsets=PICK_YAW_OFFSETS, *,
+    edge_offsets=(0.0, 0.010), openings=(OPEN, 1.35),
+):
+    for edge_offset, pitch_offset, yaw_offset in product(edge_offsets, pitch_offsets, yaw_offsets):
         pitch = DOWN + pitch_offset
         jaw_yaw = yaw + DOWN + yaw_offset
         rotation = down_rotation(jaw_yaw)
         pick = start + edge_offset * rotation[:, 1] - FIXED_JAW_CLEARANCE * rotation[:, 2]
         pick[2] += GRASP_HEIGHT
-        for opening in (OPEN, 1.35):
+        for opening in openings:
             grip = ik.pick(pick, pitch, jaw_yaw, opening, parked)
             if grip is None:
                 continue
@@ -270,7 +273,9 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position, face_from=0, face
     }
 
 
-def collect_grasp_flip(sim, ik_data, cube, face_from=0, face_to=3):
+def collect_grasp_flip(sim, ik_data, cube, face_from=0, face_to=3, *, fixed_approach=False):
+    if fixed_approach and (face_from, face_to) != (0, 2):
+        raise ValueError("The fixed approach is for face 0 to face 2")
     initial = mujoco.MjData(sim.model)
     mujoco.mj_copyData(initial, sim.model, sim.data)
     ik_data.qpos[:] = initial.qpos
@@ -283,11 +288,17 @@ def collect_grasp_flip(sim, ik_data, cube, face_from=0, face_to=3):
     else:
         normal = cube.xmat.reshape(3, 3) @ FACE_NORMALS[face_to]
         yaw = math.atan2(normal[1], normal[0]) - math.pi
-    pickup_angles = [(PICK_PITCH_OFFSETS, PICK_YAW_OFFSETS, False)]
-    if not legacy:
+    pickup_options = {}
+    if fixed_approach:
+        # Keep the same top-down orientation and the same jaw offset in the cube frame.
+        pickup_angles = [((0.0,), (0.0,), False)]
+        pickup_options = {"edge_offsets": (0.0,), "openings": (OPEN,)}
+    else:
+        pickup_angles = [(PICK_PITCH_OFFSETS, PICK_YAW_OFFSETS, False)]
+    if not legacy and not fixed_approach:
         pickup_angles.append((CLEARANCE_PITCH_OFFSETS, CLEARANCE_YAW_OFFSETS, True))
     for pitch_offsets, yaw_offsets, clearance in pickup_angles:
-        waypoints = grasp_waypoints(ik, start, yaw, table, initial.ctrl, pitch_offsets, yaw_offsets)
+        waypoints = grasp_waypoints(ik, start, yaw, table, initial.ctrl, pitch_offsets, yaw_offsets, **pickup_options)
         for above, pick, pick_position in waypoints:
             mujoco.mj_copyData(sim.data, sim.model, initial)
             result = flip_with_grasp(

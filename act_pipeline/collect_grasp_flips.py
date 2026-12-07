@@ -15,9 +15,11 @@ from sim import CUBES, Sim
 
 GRASP_SKILLS = tuple(f"data/flip/{source}_to_{target}" for source, target in FLIP_PAIRS if (source, target) != (0, 3))
 COLLECTION_SEED = 5103274
+FIXED_APPROACH_SKILL = "data/flip/0_to_2"
+FIXED_APPROACH_SEED = 5103297
 
 
-def collect_episode(sim, ik_data, skill, layout_seed):
+def collect_episode(sim, ik_data, skill, layout_seed, *, fixed_approach=False):
     source, target = flip_faces(skill)
     keyframe, number = sample_layout(sim, skill, np.random.default_rng(layout_seed), single_cube=True)
     cube = sim.data.body(CUBES[number])
@@ -32,14 +34,16 @@ def collect_episode(sim, ik_data, skill, layout_seed):
         "layout_seed": layout_seed,
         "initial_pose": {"center_m": cube.xpos.tolist(), "quaternion_wxyz": cube.xquat.tolist()},
     }
-    result = collect_grasp_flip(sim, ik_data, cube, source, target)
+    if fixed_approach:
+        meta["fixed_approach"] = True
+    result = collect_grasp_flip(sim, ik_data, cube, source, target, fixed_approach=fixed_approach)
     if result is None:
         return None
     steps, motion = result
     return steps, {**meta, **motion}
 
 
-def collect_dataset(sim, skill, out, episodes, limit, seed):
+def collect_dataset(sim, skill, out, episodes, limit, seed, *, fixed_approach=False):
     ik_data = mujoco.MjData(sim.model)
     rng = np.random.default_rng([seed, SKILLS.index(skill)])
     out.mkdir(parents=True, exist_ok=True)
@@ -53,6 +57,7 @@ def collect_dataset(sim, skill, out, episodes, limit, seed):
         if (
             episode.name != f"episode_{index:03d}" or meta["collection_seed"] != seed
             or (meta["face_from"], meta["face_to"]) != flip_faces(skill)
+            or meta.get("fixed_approach", False) != fixed_approach
             or not previous_attempt < attempt <= limit
         ):
             raise ValueError(f"Cannot resume from {episode}")
@@ -68,7 +73,7 @@ def collect_dataset(sim, skill, out, episodes, limit, seed):
     with deferred_rendering(sim) as render_steps:
         for attempt in range(previous_attempt + 1, limit + 1):
             layout_seed = int(rng.integers(2**63))
-            result = collect_episode(sim, ik_data, skill, layout_seed)
+            result = collect_episode(sim, ik_data, skill, layout_seed, fixed_approach=fixed_approach)
             if result is None:
                 continue
             steps, meta = result
@@ -82,18 +87,24 @@ def collect_dataset(sim, skill, out, episodes, limit, seed):
 
 def main():
     parser = dataset_parser(__doc__, "outputs/adjacent-face-grasp-flips/raw")
-    parser.set_defaults(episodes=40)
+    parser.set_defaults(episodes=40, out=None)
     parser.add_argument("--skill", required=True, choices=GRASP_SKILLS)
-    parser.add_argument("--seed", type=int, default=COLLECTION_SEED)
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--fixed-approach", action="store_true", help="Use one top-down pickup pose for the 0 to 2 flip")
     args = parser.parse_args()
     limit = attempt_limit(parser, args)
-    out = args.out / args.skill
+    if args.fixed_approach and args.skill != FIXED_APPROACH_SKILL:
+        parser.error(f"--fixed-approach requires --skill {FIXED_APPROACH_SKILL}")
+    base_seed = FIXED_APPROACH_SEED if args.fixed_approach else COLLECTION_SEED
+    seed = args.seed if args.seed is not None else base_seed
+    experiment = "flip-0-to-2-fixed-approach" if args.fixed_approach else "adjacent-face-grasp-flips"
+    out = (args.out or Path("outputs") / experiment / "raw") / args.skill
     legacy_data = Path(__file__).resolve().parents[1] / "data/flip"
     if out.resolve().is_relative_to(legacy_data.resolve()):
         parser.error("Choose an experiment output outside data/flip")
     sim = Sim()
     try:
-        saved = collect_dataset(sim, args.skill, out, args.episodes, limit, args.seed)
+        saved = collect_dataset(sim, args.skill, out, args.episodes, limit, seed, fixed_approach=args.fixed_approach)
     finally:
         sim.close()
     return 0 if saved == args.episodes else 1
