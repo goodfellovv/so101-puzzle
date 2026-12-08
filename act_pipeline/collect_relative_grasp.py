@@ -58,16 +58,18 @@ def sample_grasp(sim, ik, skill, layout_seed, settings):
     ik.data.qpos[:] = sim.data.qpos
     source, target = flip_faces(skill)
     yaw = top_down_grasp_yaw(cube, target)
-    offset = math.radians(settings["yaw_offset_deg"])
+    opposite = settings.get("opposite", False)
+    offset = math.radians(settings["yaw_offset_deg"]) + (math.pi if opposite else 0)
     reference = cube.xmat.reshape(3, 3).T @ down_rotation(yaw + DOWN + offset)
     waypoints = grasp_waypoints(
         ik, cube.xpos.copy(), yaw, table_height(sim), sim.data.ctrl.copy(),
-        pitch_offsets=(0.,), yaw_offsets=(offset,), edge_offsets=(0.,), openings=(OPEN,),
+        pitch_offsets=(0.,), yaw_offsets=(offset,), edge_offsets=(settings.get("edge_offset_m", 0.),), openings=(OPEN,),
+        grasp_height=settings.get("grasp_height_m", 0.009), jaw_clearance=settings.get("jaw_clearance_m", 0.0015),
     )
     for above, pick, position in waypoints:
         result = flip_with_grasp(
             sim, ik, cube, above, pick, position, source, target,
-            clearance=settings["clearance"], pickup_hold_ticks=5,
+            clearance=settings["clearance"], pickup_hold_ticks=5, opposite=opposite,
         )
         if result is None:
             return None
@@ -81,7 +83,7 @@ def sample_grasp(sim, ik, skill, layout_seed, settings):
     return None
 
 
-def replay(sim, skill, episode, max_start_x, verification, *, render=False):
+def replay(sim, skill, episode, max_start_x, verification, *, render=False, held_rotations=None):
     actions, states, meta = episode
     cube, initial = start_episode(sim, skill, meta["layout_seed"], max_start_x)
     if any(initial[key] != meta[key] for key in ("keyframe", "cube", "face_from", "face_to")):
@@ -102,22 +104,37 @@ def replay(sim, skill, episode, max_start_x, verification, *, render=False):
         raise ValueError("Expected an open descent, a single closure and a release after the tilt")
 
     turn = GraspTurn(sim, cube, meta["face_from"], meta["face_to"])
+    reference = meta.get("held_reference_in_cube")
+    max_held_error = 0.0
     for tick, (action, state) in enumerate(zip(actions, states, strict=True)):
         if tick == close:
             if not (on_table(sim, cube) and upright(cube, turn.source) and cube_between_open_jaws(turn.site, cube)):
                 raise ValueError("Jaws did not descend around the cube before closure")
-            np.testing.assert_allclose(wrist_in_cube(cube, turn.site), meta["pickup_rotation_in_cube"], rtol=0, atol=1e-7)
+            if reference is None:
+                np.testing.assert_allclose(wrist_in_cube(cube, turn.site), meta["pickup_rotation_in_cube"], rtol=0, atol=1e-7)
         if tick == release and not (on_table(sim, cube) and top_face(cube) == turn.target):
             raise ValueError("Cube was not set down on the target face before release")
         frames, qpos, _ = sim.step(action)
-        np.testing.assert_allclose(qpos, state, rtol=0, atol=1e-7)
+        if reference is None and held_rotations is None:
+            np.testing.assert_allclose(qpos, state, rtol=0, atol=1e-7)
         turn.update()
-        if tick == lift:
+        if tick == lift and reference is None:
             np.testing.assert_allclose(wrist_in_cube(cube, turn.site), meta["lifted_rotation_in_cube"], rtol=0, atol=1e-7)
-        if lift <= tick <= end:
+        airborne = lift <= tick < release and not on_table(sim, cube)
+        if lift <= tick <= end and not airborne:
+            raise ValueError(f"Cube was supported during the turn at step {tick}")
+        if airborne and (tick <= end or reference is not None or held_rotations is not None):
             closing_axis = turn.site.xmat.reshape(3, 3)[:, 2]
-            if on_table(sim, cube) or not opposing_jaw_contact(sim, cube, closing_axis):
+            if not opposing_jaw_contact(sim, cube, closing_axis):
                 raise ValueError(f"Lost the airborne grasp at step {tick}")
+            relative = wrist_in_cube(cube, turn.site)
+            if held_rotations is not None:
+                held_rotations.append(relative)
+            if reference is not None:
+                error = angle_deg((np.trace(np.asarray(reference).T @ relative) - 1) / 2)
+                if error > ROTATION_LIMIT_DEG:
+                    raise ValueError(f"Held orientation changed by {error:.4f} degrees at step {tick}")
+                max_held_error = max(max_held_error, error)
         if tick == start - 1:
             wrist_axis = turn.site.xmat.reshape(3, 3)[:, 0].copy()
         if tick == end:
@@ -127,6 +144,8 @@ def replay(sim, skill, episode, max_start_x, verification, *, render=False):
         if render:
             yield frames, action, qpos
     verification.update(turn.result())
+    if reference is not None:
+        verification["max_held_error_deg"] = max_held_error
     if not verification["goal_reached"] or not verification["flipped_in_grasp"]:
         raise ValueError("Replay did not end with a verified grasp flip")
 

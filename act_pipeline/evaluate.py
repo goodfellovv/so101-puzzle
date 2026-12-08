@@ -208,6 +208,7 @@ def evaluate_skill(
     if single_cube and skill.startswith("data/flip/"):
         result["flips_in_grasp"] = sum(trial["flipped_in_grasp"] for trial in trials)
         result["successful_grasp_flips"] = sum(trial["success"] and trial["flipped_in_grasp"] for trial in trials)
+        result["accepted"] = result["successes"] >= 7 and 2 * result["successful_grasp_flips"] >= result["successes"]
     if skill.startswith("data/place/"):
         result["successes_at_8_mm"] = sum(trial["success_at_8_mm"] for trial in trials)
     if temporal_ensemble_coeff is not None:
