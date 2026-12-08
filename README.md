@@ -73,3 +73,20 @@ PY
 ```
 
 Модель руки и геометрия стола взяты из LeRobot. [Исходная сцена](https://huggingface.co/lerobot/so101-tabletop-mujoco/tree/e68145d8bd793c27fa2c13e31369a616895c5acb) · [Лицензия ассетов](scene/assets/so101/LICENSE)
+
+## Перевороты ACT с одним кубиком
+
+Переворот **0 → 2 применяется при X < 0,24 м**. Если центр кубика находится на X ≥ 0,24 м, перед переворотом перенесите кубик ближе к основанию до X < 0,24 м. Модель обучена на 40 ближних стартах. [Датасет и проверка воспроизведения](https://huggingface.co/datasets/goodfellovv/so101-puzzle-data/tree/main/experiments/flip_0_to_2_relative_grasp_20261208)
+
+| Переворот | Итоговая поза | Из них между губками | Статус |
+| --- | ---: | ---: | --- |
+| [0 → 3](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_0_to_3_grasp_wide_jitter/eval_341729.json) | 7/10 | 5 | Принят на seed 341729 |
+| [0 → 2, ближняя зона](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_0_to_2_relative_grasp_20261208/eval_202612089.json) | 8/10 | 5 | Принят в ближней зоне |
+| [0 → 4](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_0_to_4_relative_grasp_20261208/eval_202612089.json) | 6/10 | 4 | Остановлен после второго результата ниже 7/10 |
+| [0 → 5](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_0_to_5_relative_grasp_20261208/eval_202612089.json) | 6/10 | 5 | Остановлен после второго результата ниже 7/10 |
+| [5 → 1](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_5_to_1_relative_grasp_20261208/eval_202612089.json) | 6/10 | 1 | Остановлен после второго результата ниже 7/10 |
+| [3 → 1](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_3_to_1_relative_grasp_20261208/eval_202612089.json) | 5/10 | 2 | Остановлен после второго результата ниже 7/10 |
+| [2 → 1](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_2_to_1_relative_grasp_20261208/eval_202612089.json) | 2/10 | 1 | Остановлен после второго результата ниже 7/10 |
+| [4 → 1](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_4_to_1_relative_grasp_20261208/eval_202612089.json) | 3/10 | 2 | Остановлен после второго результата ниже 7/10 |
+
+В новой серии использован seed оценки 202612089. Первый результат для каждого остановленного переворота взят из предыдущей проверки на seed 341729. С выбранной стороны кисть этих сетей берёт кубик нестабильно. Сбор допускает сдвиг ±8 мм по каждой оси XY и ±8° по рысканию. Команды эксперта прошли 40 из 40 повторов для каждого нового набора. Разброс угла кисти в системе кубика не превысил 0,10° перед закрытием и 0,925° после подъёма. [Новые датасеты](https://huggingface.co/datasets/goodfellovv/so101-puzzle-data/tree/main/experiments)
