@@ -99,7 +99,7 @@ def plan(args):
     out = args.out / "plan"
     if out.exists():
         raise FileExistsError(out)
-    jaw_yaw_offset = -math.pi / 2 if args.opposite else 0.0
+    jaw_yaw_offset = math.pi / 2 if args.opposite else 0.0
     rng = np.random.default_rng(args.collection_seed)
     sim = Sim(render=False)
     ik = FlipIK(sim.model, mujoco.MjData(sim.model))
