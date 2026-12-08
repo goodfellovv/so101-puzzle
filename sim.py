@@ -32,7 +32,7 @@ FACE_RIGHT = np.array(((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (-1, 0, 0),
 
 
 class Sim:
-    def __init__(self):
+    def __init__(self, *, render=True):
         self.model = mujoco.MjModel.from_xml_path(str(SCENE_PATH))
         self.data = mujoco.MjData(self.model)
         self._actuators = [self.model.actuator(name).id for name in JOINTS]
@@ -40,7 +40,7 @@ class Sim:
         self._cubes = {name: self.data.body(name) for name in CUBES}
         self._assembly = self.data.body("assembly_area")
         self._goal = None
-        self._renderer = mujoco.Renderer(self.model, height=HEIGHT, width=WIDTH)
+        self._renderer = mujoco.Renderer(self.model, height=HEIGHT, width=WIDTH) if render else None
 
     def reset(self, keyframe=None, goal=None):
         """Set a named scatter layout, or pick one randomly if omitted.
@@ -95,14 +95,17 @@ class Sim:
         # Refresh poses and both cameras at the integrated joint positions.
         mujoco.mj_forward(self.model, self.data)
 
-        frames = {}
-        for camera in CAMERAS:
-            self._renderer.update_scene(self.data, camera=camera)
-            frames[camera] = self._renderer.render().copy()
-
         qpos = self.data.qpos[self._joint_qpos].copy()
         poses = {name: (cube.xpos.copy(), cube.xquat.copy()) for name, cube in self._cubes.items()}
-        return frames, qpos, (poses, self._is_success())
+        return self.render_frames(), qpos, (poses, self._is_success())
+
+    def render_frames(self):
+        frames = {}
+        if self._renderer is not None:
+            for camera in CAMERAS:
+                self._renderer.update_scene(self.data, camera=camera)
+                frames[camera] = self._renderer.render().copy()
+        return frames
 
     def _is_success(self):
         if self._goal is None:
@@ -130,7 +133,8 @@ class Sim:
         return True
 
     def close(self):
-        self._renderer.close()
+        if self._renderer is not None:
+            self._renderer.close()
 
 
 if __name__ == "__main__":

@@ -151,7 +151,14 @@ def cube_between_open_jaws(site, cube):
     return 0.003 < down < 0.018 and abs(across) < 0.019 and abs(closing) < 0.009
 
 
-def flip_with_grasp(sim, ik, cube, above, pick, pick_position, face_from=0, face_to=3, *, clearance=False):
+def top_down_grasp_yaw(cube, target_face):
+    normal = cube.xmat.reshape(3, 3) @ FACE_NORMALS[target_face]
+    return math.atan2(normal[1], normal[0]) - math.pi
+
+
+def flip_with_grasp(
+    sim, ik, cube, above, pick, pick_position, face_from=0, face_to=3, *, clearance=False, pickup_hold_ticks=3,
+):
     steps = []
     start = cube.xpos.copy()
     start_yaw = face_yaw(cube, face_from)
@@ -173,7 +180,7 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position, face_from=0, face
 
     if not move_gripper(sim, steps, above, 17) or not move_gripper(sim, steps, pick, 9, check=unturned_on_table):
         return None
-    if not move_gripper(sim, steps, pick, 3, check=unturned_on_table):
+    if not move_gripper(sim, steps, pick, pickup_hold_ticks, check=unturned_on_table):
         return None
     # The fingers have descended past the cube's top with the jaws still apart.
     if np.linalg.norm(site.xpos - pick_position) > 0.003 or sim.data.joint("gripper").qpos[0] < pick[-1] - 0.1:
@@ -182,6 +189,7 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position, face_from=0, face
     if not legacy and not cube_between_open_jaws(site, cube):
         return None
     close_step = len(steps)
+    pickup_rotation = cube.xmat.reshape(3, 3).T @ site.xmat.reshape(3, 3)
     closed = pick.copy()
     closed[-1] = CLOSED
     move_gripper(sim, steps, closed, 13, interpolate=False)
@@ -193,6 +201,7 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position, face_from=0, face
     if not move_gripper(sim, steps, lift, 9, check=grasped) or not held_in_air() or not upright(cube, face_from):
         return None
     lift_step = len(steps) - 1
+    lifted_rotation = cube.xmat.reshape(3, 3).T @ site.xmat.reshape(3, 3)
     # Align in the arm's front plane, accounting for the pose of the cube in the jaws.
     roll, end_pitch, roll_delta = wrist_attitude(ik, site, cube, face_to)
     max_pitch_trim = math.radians(22 if clearance else 15)
@@ -265,6 +274,8 @@ def flip_with_grasp(sim, ik, cube, above, pick, pick_position, face_from=0, face
         "motion": "grasp_tilt_set",
         "close_step": close_step,
         "lift_step": lift_step,
+        "pickup_rotation_in_cube": pickup_rotation.tolist(),
+        "lifted_rotation_in_cube": lifted_rotation.tolist(),
         "tilt_start_step": tilt_step,
         "tilt_end_step": tilt_end_step,
         "wrist_turn_deg": wrist_turn,
@@ -286,8 +297,7 @@ def collect_grasp_flip(sim, ik_data, cube, face_from=0, face_to=3, *, fixed_appr
     if legacy:
         yaw = face_yaw(cube, 0)
     else:
-        normal = cube.xmat.reshape(3, 3) @ FACE_NORMALS[face_to]
-        yaw = math.atan2(normal[1], normal[0]) - math.pi
+        yaw = top_down_grasp_yaw(cube, face_to)
     pickup_options = {}
     if fixed_approach:
         # Keep the same top-down orientation and the same jaw offset in the cube frame.
