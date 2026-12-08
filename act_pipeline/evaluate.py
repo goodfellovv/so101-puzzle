@@ -16,16 +16,17 @@ from act_pipeline import CAMERA_KEYS, SKILLS, STATE_KEY
 from act_pipeline.grasp_metrics import GraspTurn
 from act_pipeline.layout import flip_faces, sample_layout
 from expert_place import (
-    XY_JITTER, YAW_JITTER, face_yaw, on_table, top_face, upright, yaw_error,
+    XY_JITTER, YAW_JITTER, cell_center, face_yaw, on_table, top_face, upright, yaw_error,
 )
+from expert_yaw import MAX_CENTER_DRIFT, TURN
 from sim import (
-    CELL_CENTERS, CUBES, FACE_NORMALS, JOINTS,
+    CUBES, FACE_NORMALS, JOINTS,
     POSITION_TOLERANCE, ROUNDING_TOLERANCE, YAW_TOLERANCE, Sim,
 )
 
 EPISODES = 10
 SEED = 341727
-YAW_CENTER_TOLERANCE = 0.020
+PLACEMENT_DIAGNOSTIC_TOLERANCE = 0.008
 
 
 def cube_poses(sim, names=CUBES):
@@ -37,12 +38,11 @@ def cube_poses(sim, names=CUBES):
     return poses
 
 
-def score(sim, skill, initial):
+def score(sim, skill, initial, *, require_support=False):
     cell_xy = None
     if skill.startswith("data/place/"):
         cell = int(skill.rsplit("_", 1)[-1])
-        area = sim.data.body("assembly_area")
-        cell_xy = area.xpos[:2] + area.xmat.reshape(3, 3)[:2, :2] @ CELL_CENTERS[cell]
+        cell_xy = cell_center(sim, cell)[:2]
 
     results = {}
     for name, pose in initial.items():
@@ -63,22 +63,29 @@ def score(sim, skill, initial):
         else:
             same_face = top_face(cube) == face
             if skill == "data/yaw":
-                target_yaw = pose["yaw_rad"] - math.pi / 2
+                target_yaw = pose["yaw_rad"] + TURN
                 target_xy = pose["center_m"][:2]
-                tolerance = YAW_CENTER_TOLERANCE
+                tolerance = MAX_CENTER_DRIFT
             else:
                 target_yaw = pose["yaw_rad"]
                 target_xy = cell_xy
                 tolerance = POSITION_TOLERANCE
             error = yaw_error(face_yaw(cube, face), target_yaw)
             distance = np.linalg.norm(cube.xpos[:2] - target_xy)
+            supported = on_table(sim, cube)
+            orientation_ok = same_face and error <= YAW_TOLERANCE + ROUNDING_TOLERANCE
+            ready = orientation_ok and (supported or not require_support)
             results[name] = {
-                "success": bool(same_face and error <= YAW_TOLERANCE + ROUNDING_TOLERANCE
-                                and distance <= tolerance + ROUNDING_TOLERANCE),
+                "success": bool(ready and distance <= tolerance + ROUNDING_TOLERANCE),
                 "same_face": same_face,
                 "yaw_error_deg": math.degrees(error),
                 "center_error_m": float(distance),
+                "on_table": supported,
             }
+            if cell_xy is not None:
+                results[name]["success_at_8_mm"] = bool(
+                    ready and distance <= PLACEMENT_DIAGNOSTIC_TOLERANCE + ROUNDING_TOLERANCE,
+                )
     return results
 
 
@@ -101,14 +108,24 @@ def initial_observation(sim):
 def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, *, single_cube=False, max_start_x=None):
     names = CUBES
     turn = None
+    carried_cube = None
     if single_cube:
         keyframe, cube_number = sample_layout(sim, skill, rng, single_cube=True, max_start_x=max_start_x)
         names = (CUBES[cube_number],)
         if skill.startswith("data/flip/"):
             turn = GraspTurn(sim, sim.data.body(names[0]), *flip_faces(skill))
+        else:
+            carried_cube = sim.data.body(names[0])
     else:
         keyframe = sample_layout(sim, skill, rng)
     initial = cube_poses(sim, names)
+    face_preserved = True
+    max_drift = 0.0
+    accumulated_yaw = 0.0
+    if carried_cube is not None:
+        start_xy = carried_cube.xpos[:2].copy()
+        start_face = top_face(carried_cube)
+        previous_yaw = face_yaw(carried_cube, start_face)
     frames, qpos = initial_observation(sim)
     policy.reset()
     preprocessor.reset()
@@ -119,7 +136,25 @@ def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng,
         frames, qpos, _ = sim.step(action)
         if turn is not None:
             turn.update()
-    by_cube = score(sim, skill, initial)
+        if carried_cube is not None:
+            face_preserved &= top_face(carried_cube) == start_face
+            if skill == "data/yaw":
+                max_drift = max(max_drift, float(np.linalg.norm(carried_cube.xpos[:2] - start_xy)))
+                current_yaw = face_yaw(carried_cube, start_face)
+                accumulated_yaw += math.remainder(current_yaw - previous_yaw, math.tau)
+                previous_yaw = current_yaw
+    by_cube = score(sim, skill, initial, require_support=single_cube)
+    if carried_cube is not None:
+        result = by_cube[carried_cube.name]
+        result["face_preserved"] = face_preserved
+        result["success"] &= face_preserved
+        if skill == "data/yaw":
+            result["max_center_drift_m"] = max_drift
+            result["clockwise_rotation_deg"] = math.degrees(-accumulated_yaw)
+            result["success"] &= (max_drift <= MAX_CENTER_DRIFT + ROUNDING_TOLERANCE
+                                  and abs(accumulated_yaw - TURN) <= YAW_TOLERANCE + ROUNDING_TOLERANCE)
+        else:
+            result["success_at_8_mm"] &= face_preserved
     trial = {
         "success": any(result["success"] for result in by_cube.values()),
         "base_keyframe": keyframe,
@@ -129,6 +164,8 @@ def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng,
     }
     if turn is not None:
         trial.update(turn.result())
+    if skill.startswith("data/place/"):
+        trial["success_at_8_mm"] = any(result["success_at_8_mm"] for result in by_cube.values())
     return trial
 
 
@@ -171,6 +208,8 @@ def evaluate_skill(
     if single_cube and skill.startswith("data/flip/"):
         result["flips_in_grasp"] = sum(trial["flipped_in_grasp"] for trial in trials)
         result["successful_grasp_flips"] = sum(trial["success"] and trial["flipped_in_grasp"] for trial in trials)
+    if skill.startswith("data/place/"):
+        result["successes_at_8_mm"] = sum(trial["success_at_8_mm"] for trial in trials)
     if temporal_ensemble_coeff is not None:
         result.update(n_action_steps=config.n_action_steps, temporal_ensemble_coeff=config.temporal_ensemble_coeff)
     return result
@@ -184,27 +223,27 @@ def main():
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--horizon-steps", type=int, help="Reuse a previous evaluation horizon")
     parser.add_argument("--skill", action="append", choices=SKILLS, help="Repeat to select specific folders")
-    parser.add_argument("--single-cube", action="store_true", help="Keep one cube on the table for selected flips")
+    parser.add_argument("--single-cube", action="store_true", help="Keep one cube on the table for selected skills")
     parser.add_argument("--temporal-ensemble-coeff", type=float, help="Predict a new chunk at every step and average")
-    parser.add_argument("--grasp-audit", type=Path, help="Use the predeclared seed and zone of a replayed grasp dataset")
+    parser.add_argument("--dataset-audit", "--grasp-audit", type=Path, help="Use the seed and zone of a replayed dataset")
     args = parser.parse_args()
     if args.horizon_steps is not None and args.horizon_steps < 1:
         parser.error("--horizon-steps must be positive")
-    if args.single_cube and (not args.skill or any(not skill.startswith("data/flip/") for skill in args.skill)):
-        parser.error("--single-cube requires one or more flip skills")
+    if args.single_cube and not args.skill:
+        parser.error("--single-cube requires one or more skills")
     if args.temporal_ensemble_coeff is not None and (
         not math.isfinite(args.temporal_ensemble_coeff) or args.temporal_ensemble_coeff < 0
     ):
         parser.error("--temporal-ensemble-coeff must be finite and nonnegative")
     max_start_x = None
-    if args.grasp_audit is not None:
-        audit = json.loads(args.grasp_audit.read_text())
+    if args.dataset_audit is not None:
+        audit = json.loads(args.dataset_audit.read_text())
         if args.skill != [audit["skill"]] or audit["episodes"] != 40 or audit["replayed"] != 40:
-            parser.error("--grasp-audit requires the corresponding set of 40 replayed grasps")
+            parser.error("--dataset-audit requires the corresponding set of 40 replayed demonstrations")
         if not args.single_cube or args.seed != audit["evaluation_seed"] or args.seed == audit["collection_seed"]:
             parser.error("Use the predeclared held-out seed with --single-cube")
         if args.horizon_steps != 145 or args.temporal_ensemble_coeff != 0.01:
-            parser.error("Use horizon 145 and temporal averaging 0.01 for the grasp evaluation")
+            parser.error("Use horizon 145 and temporal averaging 0.01 for the dataset evaluation")
         max_start_x = audit["max_start_x_m"]
     torch.set_num_threads(1)
     results = {

@@ -96,6 +96,13 @@ def table_height(sim):
     return sim.data.geom("table").xpos[2] + sim.model.geom("table").size[2]
 
 
+def cell_center(sim, cell):
+    area = sim.data.body("assembly_area")
+    center = area.xpos + area.xmat.reshape(3, 3) @ np.array((*CELL_CENTERS[cell], 0.0))
+    center[2] = table_height(sim) + CUBE_WIDTH / 2
+    return center
+
+
 def on_table(sim, cube):
     table = sim.model.geom("table")
     pose = sim.data.geom(table.id)
@@ -344,9 +351,7 @@ def collect_episode(sim, ik_data, keyframe, cube_number, cell_number, *, rng=Non
     if yaw_error(yaw_before, yaw) > ROUNDING_TOLERANCE:
         return None
 
-    area = sim.data.body("assembly_area")
-    center = area.xpos + area.xmat.reshape(3, 3) @ np.array((*CELL_CENTERS[cell_number], 0.0))
-    center[2] = table_height(sim) + CUBE_WIDTH / 2
+    center = cell_center(sim, cell_number)
     others = [sim.data.body(name) for name in CUBES if name != cube.name]
     other_poses = [(body.xpos.copy(), body.xquat.copy()) for body in others]
 

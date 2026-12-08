@@ -27,15 +27,7 @@ TURN = -math.pi / 2
 MAX_CENTER_DRIFT = 0.020
 
 
-def collect_episode(sim, ik_data, keyframe, cube_number, *, rng=None):
-    rng = np.random.default_rng(rng)
-    reset_scatter(sim, keyframe, rng)
-    cube = sim.data.body(CUBES[cube_number])
-    prepared = prepare_target_cube(sim, cube, rng, turn=True)
-    if prepared is None:
-        return None
-    face, _ = prepared
-
+def turn_in_place(sim, ik_data, cube, face):
     yaw_before = face_yaw(cube, face)
     center = cube.xpos.copy()
     center[2] = table_height(sim) + CUBE_WIDTH / 2
@@ -50,6 +42,20 @@ def collect_episode(sim, ik_data, keyframe, cube_number, *, rng=None):
     if steps is None or not on_table(sim, cube):
         return None
     if yaw_error(face_yaw(cube, face), yaw_before + TURN) > YAW_TOLERANCE + ROUNDING_TOLERANCE:
+        return None
+    return steps
+
+
+def collect_episode(sim, ik_data, keyframe, cube_number, *, rng=None):
+    rng = np.random.default_rng(rng)
+    reset_scatter(sim, keyframe, rng)
+    cube = sim.data.body(CUBES[cube_number])
+    if prepare_target_cube(sim, cube, rng, turn=True) is None:
+        return None
+    face = top_face(cube)
+    yaw_before = face_yaw(cube, face)
+    steps = turn_in_place(sim, ik_data, cube, face)
+    if steps is None:
         return None
     return steps, dict(keyframe=keyframe, cube=cube_number, face_up=face, yaw_before=yaw_before)
 
