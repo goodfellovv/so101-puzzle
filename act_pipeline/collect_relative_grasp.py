@@ -252,7 +252,7 @@ def plan_dataset(args):
     print(json.dumps(summary, indent=2), flush=True)
 
 
-def render_dataset(out):
+def render_dataset(out, *, replay_episode=replay):
     plan = out / "plan"
     audit = json.loads((plan / "audit.json").read_text())
     skill = audit["skill"]
@@ -270,7 +270,7 @@ def render_dataset(out):
                 continue
             with np.load(folder / "steps.npz", allow_pickle=False) as data:
                 episode = data["action"], data["qpos"], meta
-            frames = replay(sim, skill, episode, audit["max_start_x_m"], {}, render=True)
+            frames = replay_episode(sim, skill, episode, audit["max_start_x_m"], {}, render=True)
             save_episode(raw, index, frames, meta)
             print(f"{skill}: rendered {index + 1}/{EPISODES}", flush=True)
     finally:

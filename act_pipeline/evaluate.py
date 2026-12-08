@@ -14,6 +14,7 @@ from PIL import Image
 
 from act_pipeline import CAMERA_KEYS, SKILLS, STATE_KEY
 from act_pipeline.grasp_metrics import GraspTurn
+from act_pipeline.held_layout import HeldYaw, sample_held_layout
 from act_pipeline.layout import flip_faces, sample_layout
 from expert_place import (
     XY_JITTER, YAW_JITTER, cell_center, face_yaw, on_table, top_face, upright, yaw_error,
@@ -105,15 +106,25 @@ def initial_observation(sim):
 
 
 @torch.inference_mode()
-def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, *, single_cube=False, max_start_x=None):
+def rollout(
+    sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, *,
+    single_cube=False, max_start_x=None, jaw_yaw_offset=None,
+):
     names = CUBES
     turn = None
+    held_yaw = None
     carried_cube = None
     if single_cube:
-        keyframe, cube_number = sample_layout(sim, skill, rng, single_cube=True, max_start_x=max_start_x)
+        if jaw_yaw_offset is None:
+            keyframe, cube_number = sample_layout(sim, skill, rng, single_cube=True, max_start_x=max_start_x)
+        else:
+            keyframe, cube_number, _ = sample_held_layout(sim, rng, jaw_yaw_offset=jaw_yaw_offset)
         names = (CUBES[cube_number],)
         if skill.startswith("data/flip/"):
             turn = GraspTurn(sim, sim.data.body(names[0]), *flip_faces(skill))
+        elif skill == "data/yaw" and jaw_yaw_offset is not None:
+            cube = sim.data.body(names[0])
+            held_yaw = HeldYaw(sim, cube, top_face(cube))
         else:
             carried_cube = sim.data.body(names[0])
     else:
@@ -136,6 +147,8 @@ def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng,
         frames, qpos, _ = sim.step(action)
         if turn is not None:
             turn.update()
+        if held_yaw is not None:
+            held_yaw.update()
         if carried_cube is not None:
             face_preserved &= top_face(carried_cube) == start_face
             if skill == "data/yaw":
@@ -143,7 +156,10 @@ def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng,
                 current_yaw = face_yaw(carried_cube, start_face)
                 accumulated_yaw += math.remainder(current_yaw - previous_yaw, math.tau)
                 previous_yaw = current_yaw
-    by_cube = score(sim, skill, initial, require_support=single_cube)
+    if held_yaw is not None:
+        by_cube = {names[0]: held_yaw.result()}
+    else:
+        by_cube = score(sim, skill, initial, require_support=single_cube)
     if carried_cube is not None:
         result = by_cube[carried_cube.name]
         result["face_preserved"] = face_preserved
@@ -171,7 +187,7 @@ def rollout(sim, policy, preprocessor, postprocessor, skill, size, horizon, rng,
 
 def evaluate_skill(
     sim, skill, checkpoint, device, seed, *, horizon_steps=None, single_cube=False, temporal_ensemble_coeff=None,
-    max_start_x=None,
+    max_start_x=None, jaw_yaw_offset=None,
 ):
     source = json.loads((checkpoint / "source.json").read_text())
     if source["dataset_folder"] != skill:
@@ -192,7 +208,7 @@ def evaluate_skill(
         rng = np.random.default_rng([seed, SKILLS.index(skill), episode])
         trial = rollout(
             sim, policy, preprocessor, postprocessor, skill, size, horizon, rng,
-            single_cube=single_cube, max_start_x=max_start_x,
+            single_cube=single_cube, max_start_x=max_start_x, jaw_yaw_offset=jaw_yaw_offset,
         )
         trials.append({"episode": episode, **trial})
         print(f"{skill}: {episode + 1}/{EPISODES}, success={trial['success']}", flush=True)
@@ -203,7 +219,10 @@ def evaluate_skill(
         "horizon_steps": horizon,
         "trials": trials,
     }
-    if single_cube:
+    if jaw_yaw_offset is not None:
+        result.update(cubes_in_scene=1, start_held=True, jaw_yaw_offset_deg=math.degrees(jaw_yaw_offset),
+                      accepted=result["successes"] >= 7)
+    elif single_cube:
         result.update(cubes_on_table=1, max_start_x_m=max_start_x)
     if single_cube and skill.startswith("data/flip/"):
         result["flips_in_grasp"] = sum(trial["flipped_in_grasp"] for trial in trials)
@@ -224,7 +243,7 @@ def main():
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--horizon-steps", type=int, help="Reuse a previous evaluation horizon")
     parser.add_argument("--skill", action="append", choices=SKILLS, help="Repeat to select specific folders")
-    parser.add_argument("--single-cube", action="store_true", help="Keep one cube on the table for selected skills")
+    parser.add_argument("--single-cube", action="store_true", help="Use one cube for selected skills")
     parser.add_argument("--temporal-ensemble-coeff", type=float, help="Predict a new chunk at every step and average")
     parser.add_argument("--dataset-audit", "--grasp-audit", type=Path, help="Use the seed and zone of a replayed dataset")
     args = parser.parse_args()
@@ -237,6 +256,7 @@ def main():
     ):
         parser.error("--temporal-ensemble-coeff must be finite and nonnegative")
     max_start_x = None
+    jaw_yaw_offset = None
     if args.dataset_audit is not None:
         audit = json.loads(args.dataset_audit.read_text())
         if args.skill != [audit["skill"]] or audit["episodes"] != 40 or audit["replayed"] != 40:
@@ -246,6 +266,10 @@ def main():
         if args.horizon_steps != 145 or args.temporal_ensemble_coeff != 0.01:
             parser.error("Use horizon 145 and temporal averaging 0.01 for the dataset evaluation")
         max_start_x = audit["max_start_x_m"]
+        if audit.get("start_held"):
+            if audit["skill"] != "data/yaw":
+                parser.error("A held layout requires a compatible skill")
+            jaw_yaw_offset = math.radians(audit["jaw_yaw_offset_deg"])
     torch.set_num_threads(1)
     results = {
         "seed": args.seed, "xy_jitter_m": XY_JITTER, "yaw_jitter_deg": math.degrees(YAW_JITTER),
@@ -257,6 +281,7 @@ def main():
             results["policies"][skill] = evaluate_skill(
                 sim, skill, args.models / skill, args.device, args.seed, horizon_steps=args.horizon_steps,
                 single_cube=args.single_cube, temporal_ensemble_coeff=args.temporal_ensemble_coeff, max_start_x=max_start_x,
+                jaw_yaw_offset=jaw_yaw_offset,
             )
     finally:
         sim.close()
