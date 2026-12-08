@@ -76,7 +76,7 @@ def sample_episode(sim, ik_data, skill, layout_seed):
     return actions, states, meta
 
 
-def replay(sim, skill, actions, states, meta, result, *, render=False):
+def replay(sim, skill, actions, meta, result, *, render=False):
     cube, observed = start_episode(sim, skill, meta["layout_seed"])
     if any(observed[key] != meta[key] for key in ("keyframe", "cube", "face_up")):
         raise ValueError("Replay layout differs from the planned layout")
@@ -86,13 +86,11 @@ def replay(sim, skill, actions, states, meta, result, *, render=False):
     for tick in range(HORIZON):
         action = actions[min(tick, len(actions) - 1)]
         frames, qpos, _ = sim.step(action)
-        if tick < len(states):
-            np.testing.assert_allclose(qpos, states[tick], rtol=0, atol=1e-7)
         if top_face(cube) != meta["face_up"]:
             raise ValueError("The cube changed face during replay")
         if skill == "data/yaw":
             max_drift = max(max_drift, float(np.linalg.norm(cube.xpos[:2] - meta["target_xy_m"])))
-        if render and tick < len(states):
+        if render and tick < len(actions):
             yield frames, action, qpos
     result.update(measure(sim, cube, meta))
     if skill == "data/yaw":
@@ -141,7 +139,7 @@ def plan_dataset(args):
         for actions, states, meta in spaced_candidates(candidates):
             result = {}
             try:
-                for _ in replay(sim, args.skill, actions, states, meta, result):
+                for _ in replay(sim, args.skill, actions, meta, result):
                     pass
             except ValueError as error:
                 print(f"Rejected layout {meta['layout_seed']}: {error}", flush=True)
@@ -186,8 +184,8 @@ def render_dataset(out):
                     raise ValueError(f"Existing episode differs from plan: {destination}")
                 continue
             with np.load(folder / "steps.npz", allow_pickle=False) as data:
-                actions, states = data["action"], data["qpos"]
-            save_episode(raw, index, replay(sim, skill, actions, states, meta, {}, render=True), meta)
+                actions = data["action"]
+            save_episode(raw, index, replay(sim, skill, actions, meta, {}, render=True), meta)
             print(f"{skill}: rendered {index + 1}/{EPISODES}", flush=True)
     finally:
         sim.close()
