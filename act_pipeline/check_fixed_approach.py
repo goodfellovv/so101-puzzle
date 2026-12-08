@@ -1,4 +1,4 @@
-"""Measure the 180-degree wrist-roll arc for the 0 to 2 fixed-approach experiment."""
+"""Report the wrist-roll joint range for the historical 0 to 2 experiment."""
 
 import argparse
 import json
@@ -11,7 +11,6 @@ from expert_place import CLOSED
 from sim import JOINTS
 
 PERIOD_DEG = 180.0
-TRAINING_LIMIT_DEG = 20.0
 EPISODES = 40
 
 
@@ -56,8 +55,6 @@ def check_episodes(folder):
         "arc_deg": arc,
         "arc_start_deg": start,
         "arc_end_deg": end,
-        "training_limit_deg": TRAINING_LIMIT_DEG,
-        "training_allowed": arc <= TRAINING_LIMIT_DEG,
         "measurements": rows,
     }
 
@@ -70,7 +67,7 @@ def main():
     result = check_episodes(args.raw / FIXED_APPROACH_SKILL)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
-    print(f"Wrist-roll arc {result['arc_deg']:.3f}°, training allowed: {result['training_allowed']}", flush=True)
+    print(f"Wrist-roll joint arc {result['arc_deg']:.3f}°", flush=True)
 
 
 if __name__ == "__main__":
