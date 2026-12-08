@@ -64,7 +64,7 @@ def plan(args):
     settings = {
         "skill": args.skill, "collection_seed": args.collection_seed, "evaluation_seed": args.evaluation_seed,
         "max_start_x_m": None, "yaw_offset_deg": args.yaw_offset_deg, "opposite": args.opposite,
-        "hover_shift_y_m": 0.025 if args.opposite else 0.,
+        "side_approach_offset_m": [-0.025, 0.025, 0.006] if args.opposite else None,
         "grasp_height_m": args.grasp_height_m, "clearance": True,
     }
     rng = np.random.default_rng([args.collection_seed, SKILLS.index(args.skill)])

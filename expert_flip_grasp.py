@@ -105,7 +105,7 @@ class FlipIK:
 
 def grasp_waypoints(
     ik, start, yaw, table, parked, pitch_offsets=PICK_PITCH_OFFSETS, yaw_offsets=PICK_YAW_OFFSETS, *,
-    edge_offsets=(0.0, 0.010), openings=(OPEN, 1.35), grasp_height=GRASP_HEIGHT, hover_shift_y=0.,
+    edge_offsets=(0.0, 0.010), openings=(OPEN, 1.35), grasp_height=GRASP_HEIGHT,
 ):
     for edge_offset, pitch_offset, yaw_offset in product(edge_offsets, pitch_offsets, yaw_offsets):
         pitch = DOWN + pitch_offset
@@ -120,7 +120,6 @@ def grasp_waypoints(
             ray = ik.data.site("gripperframe").xmat.reshape(3, 3)[:, 0].copy()
             for height in HOVER_HEIGHTS:
                 hover = pick + (table + height - pick[2]) / ray[2] * ray
-                hover[1] += hover_shift_y
                 above = ik.pick(hover, pitch, jaw_yaw, opening, grip)
                 if above is not None and abs(above[4] - grip[4]) < math.pi:
                     yield above, grip, pick
@@ -158,7 +157,8 @@ def top_down_grasp_yaw(cube, target_face):
 
 
 def flip_with_grasp(
-    sim, ik, cube, above, pick, pick_position, face_from=0, face_to=3, *, clearance=False, pickup_hold_ticks=3,
+    sim, ik, cube, above, pick, pick_position, face_from=0, face_to=3, *,
+    clearance=False, pickup_hold_ticks=3, side_approach=None,
 ):
     steps = []
     start = cube.xpos.copy()
@@ -179,7 +179,13 @@ def flip_with_grasp(
     def held_in_air():
         return grasped() and not on_table(sim, cube)
 
-    if not move_gripper(sim, steps, above, 17) or not move_gripper(sim, steps, pick, 9, check=unturned_on_table):
+    if side_approach is None:
+        move_gripper(sim, steps, above, 17)
+    else:
+        move_gripper(sim, steps, side_approach, 15)
+        if not move_gripper(sim, steps, above, 8, check=unturned_on_table):
+            return None
+    if not move_gripper(sim, steps, pick, 9, check=unturned_on_table):
         return None
     if not move_gripper(sim, steps, pick, pickup_hold_ticks, check=unturned_on_table):
         return None
@@ -266,8 +272,11 @@ def flip_with_grasp(
     retreat = ik.solve(SET_X - 0.022, table + 0.049, set_pitch, roll, OPEN, released)
     if retreat is None:
         return None
-    move_gripper(sim, steps, retreat, 9)
-    move_gripper(sim, steps, retreat, 4)
+    if side_approach is None:
+        move_gripper(sim, steps, retreat, 9)
+        move_gripper(sim, steps, retreat, 4)
+    else:
+        move_gripper(sim, steps, retreat, 7)
     if not upright(cube, face_to) or not on_table(sim, cube):
         return None
     normal_z = cube.xmat.reshape(3, 3)[2] @ FACE_NORMALS[face_to]

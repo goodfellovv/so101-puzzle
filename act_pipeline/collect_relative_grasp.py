@@ -63,12 +63,20 @@ def sample_grasp(sim, ik, skill, layout_seed, settings):
     waypoints = grasp_waypoints(
         ik, cube.xpos.copy(), yaw, table_height(sim), sim.data.ctrl.copy(),
         pitch_offsets=(0.,), yaw_offsets=(offset,), edge_offsets=(0.,), openings=(OPEN,),
-        grasp_height=settings.get("grasp_height_m", 0.009), hover_shift_y=settings.get("hover_shift_y_m", 0.),
+        grasp_height=settings.get("grasp_height_m", 0.009),
     )
     for above, pick, position in waypoints:
+        side_approach = None
+        if settings.get("opposite"):
+            ik.data.qpos[ik.qpos] = above
+            mujoco.mj_kinematics(ik.model, ik.data)
+            side = ik.data.site("gripperframe").xpos + np.asarray(settings["side_approach_offset_m"])
+            side_approach = ik.pick(side, DOWN, yaw + DOWN + offset, OPEN, above)
+            if side_approach is None or abs(side_approach[4] - above[4]) >= math.pi:
+                continue
         result = flip_with_grasp(
             sim, ik, cube, above, pick, position, source, target,
-            clearance=settings["clearance"], pickup_hold_ticks=5,
+            clearance=settings["clearance"], pickup_hold_ticks=5, side_approach=side_approach,
         )
         if result is None:
             return None
