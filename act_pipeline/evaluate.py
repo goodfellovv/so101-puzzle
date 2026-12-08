@@ -15,6 +15,7 @@ from PIL import Image
 from act_pipeline import CAMERA_KEYS, SKILLS, STATE_KEY
 from act_pipeline.grasp_metrics import GraspTurn
 from act_pipeline.held_layout import HeldYaw, sample_held_layout
+from act_pipeline.held_placement import DIAGNOSTIC_TOLERANCE, placement_result
 from act_pipeline.layout import flip_faces, sample_layout
 from expert_place import (
     XY_JITTER, YAW_JITTER, cell_center, face_yaw, on_table, top_face, upright, yaw_error,
@@ -27,7 +28,6 @@ from sim import (
 
 EPISODES = 10
 SEED = 341727
-PLACEMENT_DIAGNOSTIC_TOLERANCE = 0.008
 
 
 def cube_poses(sim, names=CUBES):
@@ -85,7 +85,7 @@ def score(sim, skill, initial, *, require_support=False):
             }
             if cell_xy is not None:
                 results[name]["success_at_8_mm"] = bool(
-                    ready and distance <= PLACEMENT_DIAGNOSTIC_TOLERANCE + ROUNDING_TOLERANCE,
+                    ready and distance <= DIAGNOSTIC_TOLERANCE + ROUNDING_TOLERANCE,
                 )
     return results
 
@@ -158,6 +158,10 @@ def rollout(
                 previous_yaw = current_yaw
     if held_yaw is not None:
         by_cube = {names[0]: held_yaw.result()}
+    elif carried_cube is not None and jaw_yaw_offset is not None:
+        cell = int(skill.rsplit("_", 1)[-1])
+        pose = initial[carried_cube.name]
+        by_cube = {carried_cube.name: placement_result(sim, carried_cube, cell, pose["face_up"], pose["yaw_rad"])}
     else:
         by_cube = score(sim, skill, initial, require_support=single_cube)
     if carried_cube is not None:
@@ -267,7 +271,7 @@ def main():
             parser.error("Use horizon 145 and temporal averaging 0.01 for the dataset evaluation")
         max_start_x = audit["max_start_x_m"]
         if audit.get("start_held"):
-            if audit["skill"] != "data/yaw":
+            if audit["skill"] != "data/yaw" and not audit["skill"].startswith("data/place/"):
                 parser.error("A held layout requires a compatible skill")
             jaw_yaw_offset = math.radians(audit["jaw_yaw_offset_deg"])
     torch.set_num_threads(1)

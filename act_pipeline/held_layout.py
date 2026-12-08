@@ -8,7 +8,9 @@ import numpy as np
 from act_pipeline.grasp_metrics import angle_deg, opposing_jaw_contact
 from expert_flip import park_other_cubes
 from expert_flip_grasp import DOWN, FlipIK
-from expert_place import CLOSED, XY_JITTER, YAW_JITTER, down_rotation, face_yaw, on_table, table_height, top_face, upright, yaw_error
+from expert_place import (
+    CLOSED, XY_JITTER, YAW_JITTER, down_rotation, face_yaw, on_table, table_height, top_face, upright, yaw_error,
+)
 from expert_yaw import MAX_CENTER_DRIFT, TURN
 from sim import CUBES, FACE_NORMALS, FACE_RIGHT, KEYFRAMES, ROUNDING_TOLERANCE, YAW_TOLERANCE
 
@@ -101,8 +103,7 @@ def sample_held_layout(sim, rng, *, jaw_yaw_offset=0.0):
         face = int(rng.integers(len(FACE_NORMALS)))
         jaw_yaw = yaw + jaw_yaw_offset
         position = center - down_rotation(jaw_yaw) @ HELD_CENTER_IN_WRIST
-        # Put the IK scratch cube away from the arm. It is seated between the
-        # jaws only after the wrist position and its collision checks are known.
+        # Solve the arm pose with the cube still on the table, then seat it in the jaws.
         ik_data.qpos[:] = sim.data.qpos
         action = ik.pick(position, DOWN, jaw_yaw, HELD_FINGER_ANGLE, sim.data.ctrl.copy())
         if action is None:
