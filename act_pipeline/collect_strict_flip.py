@@ -64,6 +64,7 @@ def plan(args):
     settings = {
         "skill": args.skill, "collection_seed": args.collection_seed, "evaluation_seed": args.evaluation_seed,
         "max_start_x_m": None, "yaw_offset_deg": args.yaw_offset_deg, "opposite": args.opposite,
+        "hover_shift_y_m": 0.025 if args.opposite else 0.,
         "grasp_height_m": args.grasp_height_m, "clearance": True,
     }
     rng = np.random.default_rng([args.collection_seed, SKILLS.index(args.skill)])
@@ -130,7 +131,7 @@ def main():
     collect.add_argument("--collection-seed", type=int, required=True)
     collect.add_argument("--evaluation-seed", type=int, required=True)
     collect.add_argument("--attempts", type=int, default=180)
-    collect.add_argument("--opposite", action="store_true")
+    collect.add_argument("--opposite", action="store_true", help="Approach the fixed pickup from the positive-Y side")
     collect.add_argument("--grasp-height-m", type=float, default=0.007)
     collect.add_argument("--yaw-offset-deg", type=float, default=0.)
     render = sub.add_parser("render")

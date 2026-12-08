@@ -58,18 +58,17 @@ def sample_grasp(sim, ik, skill, layout_seed, settings):
     ik.data.qpos[:] = sim.data.qpos
     source, target = flip_faces(skill)
     yaw = top_down_grasp_yaw(cube, target)
-    opposite = settings.get("opposite", False)
-    offset = math.radians(settings["yaw_offset_deg"]) + (math.pi if opposite else 0)
+    offset = math.radians(settings["yaw_offset_deg"])
     reference = cube.xmat.reshape(3, 3).T @ down_rotation(yaw + DOWN + offset)
     waypoints = grasp_waypoints(
         ik, cube.xpos.copy(), yaw, table_height(sim), sim.data.ctrl.copy(),
-        pitch_offsets=(0.,), yaw_offsets=(offset,), edge_offsets=(settings.get("edge_offset_m", 0.),), openings=(OPEN,),
-        grasp_height=settings.get("grasp_height_m", 0.009), jaw_clearance=settings.get("jaw_clearance_m", 0.0015),
+        pitch_offsets=(0.,), yaw_offsets=(offset,), edge_offsets=(0.,), openings=(OPEN,),
+        grasp_height=settings.get("grasp_height_m", 0.009), hover_shift_y=settings.get("hover_shift_y_m", 0.),
     )
     for above, pick, position in waypoints:
         result = flip_with_grasp(
             sim, ik, cube, above, pick, position, source, target,
-            clearance=settings["clearance"], pickup_hold_ticks=5, opposite=opposite,
+            clearance=settings["clearance"], pickup_hold_ticks=5,
         )
         if result is None:
             return None

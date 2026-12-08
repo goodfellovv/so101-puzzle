@@ -105,14 +105,13 @@ class FlipIK:
 
 def grasp_waypoints(
     ik, start, yaw, table, parked, pitch_offsets=PICK_PITCH_OFFSETS, yaw_offsets=PICK_YAW_OFFSETS, *,
-    edge_offsets=(0.0, 0.010), openings=(OPEN, 1.35), grasp_height=GRASP_HEIGHT,
-    jaw_clearance=FIXED_JAW_CLEARANCE,
+    edge_offsets=(0.0, 0.010), openings=(OPEN, 1.35), grasp_height=GRASP_HEIGHT, hover_shift_y=0.,
 ):
     for edge_offset, pitch_offset, yaw_offset in product(edge_offsets, pitch_offsets, yaw_offsets):
         pitch = DOWN + pitch_offset
         jaw_yaw = yaw + DOWN + yaw_offset
         rotation = down_rotation(jaw_yaw)
-        pick = start + edge_offset * rotation[:, 1] - jaw_clearance * rotation[:, 2]
+        pick = start + edge_offset * rotation[:, 1] - FIXED_JAW_CLEARANCE * rotation[:, 2]
         pick[2] += grasp_height
         for opening in openings:
             grip = ik.pick(pick, pitch, jaw_yaw, opening, parked)
@@ -121,6 +120,7 @@ def grasp_waypoints(
             ray = ik.data.site("gripperframe").xmat.reshape(3, 3)[:, 0].copy()
             for height in HOVER_HEIGHTS:
                 hover = pick + (table + height - pick[2]) / ray[2] * ray
+                hover[1] += hover_shift_y
                 above = ik.pick(hover, pitch, jaw_yaw, opening, grip)
                 if above is not None and abs(above[4] - grip[4]) < math.pi:
                     yield above, grip, pick
@@ -139,14 +139,12 @@ def move_gripper(sim, steps, target, ticks, *, check=None, interpolate=True):
     return True
 
 
-def wrist_attitude(ik, site, cube, face, *, opposite=False):
+def wrist_attitude(ik, site, cube, face):
     cube_normal = cube.xmat.reshape(3, 3) @ FACE_NORMALS[face]
     local_normal = site.xmat.reshape(3, 3).T @ cube_normal
     roll_delta = math.atan2(local_normal[2], local_normal[1])
     pitch = -math.asin(float(np.clip(local_normal[0], -1, 1)))
-    roll = math.remainder(-DOWN - ik.neutral_yaw + roll_delta, math.tau)
-    error = math.remainder(roll_delta - (math.pi if opposite else 0), math.tau)
-    return roll, pitch, error
+    return -DOWN - ik.neutral_yaw + roll_delta, pitch, roll_delta
 
 
 def cube_between_open_jaws(site, cube):
@@ -161,7 +159,6 @@ def top_down_grasp_yaw(cube, target_face):
 
 def flip_with_grasp(
     sim, ik, cube, above, pick, pick_position, face_from=0, face_to=3, *, clearance=False, pickup_hold_ticks=3,
-    opposite=False,
 ):
     steps = []
     start = cube.xpos.copy()
@@ -207,7 +204,7 @@ def flip_with_grasp(
     lift_step = len(steps) - 1
     lifted_rotation = cube.xmat.reshape(3, 3).T @ site.xmat.reshape(3, 3)
     # Align in the arm's front plane, accounting for the pose of the cube in the jaws.
-    roll, end_pitch, roll_delta = wrist_attitude(ik, site, cube, face_to, opposite=opposite)
+    roll, end_pitch, roll_delta = wrist_attitude(ik, site, cube, face_to)
     max_pitch_trim = math.radians(22 if clearance else 15)
     if abs(roll_delta) > math.radians(22) or abs(end_pitch) > max_pitch_trim:
         return None
@@ -216,7 +213,7 @@ def flip_with_grasp(
         return None
     if clearance:
         # Re-measure the held cube after the arm has swung into the turning plane.
-        roll, end_pitch, roll_delta = wrist_attitude(ik, site, cube, face_to, opposite=opposite)
+        roll, end_pitch, roll_delta = wrist_attitude(ik, site, cube, face_to)
         if abs(roll_delta) > math.radians(22) or abs(end_pitch) > max_pitch_trim:
             return None
         aligned = ik.solve(ALIGN_X, table + ALIGN_Z, DOWN + end_pitch, roll, CLOSED, aligned)
