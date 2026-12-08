@@ -107,3 +107,33 @@ PY
 | [Клетка 3](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/place_cell_3_single_cube_20261208/eval_202612183.json) | 202612183 | 0/10 | 1/10 |
 
 Поворот и постановки остались ниже порога 7/10. Работа остановлена на приёмке отдельных навыков. Для каждого нового запуска использованы 40 воспроизведённых демонстраций, обычный ACT с нуля на 18 000 шагов и десять оценочных раскладок с горизонтом 145 и временным усреднением 0,01.
+
+## Приёмка узких навыков 8 декабря 2026 г.
+
+Сумма аренды $19,88 из $20,00. В неё входят $9,81 предыдущей серии и $10,07 текущей. При задержке счёта RunPod учтены время аренды, почасовой тариф и диск.
+
+| Навык | Первый запуск | Второй запуск | Статус | Аренда текущей серии |
+| --- | --- | --- | --- | ---: |
+| 0 → 3 | 7/10, между губками 5 ([seed 341729](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_0_to_3_grasp_wide_jitter/eval_341729.json)) | — | Принят ранее | — |
+| 0 → 2 при X < 0,24 м | 8/10, между губками 5 ([seed 202612089](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/main/experiments/flip_0_to_2_relative_grasp_20261208/eval_202612089.json)) | — | Принят ранее | — |
+| 2 → 1 | 1/10, между губками 1 ([seed 25120801](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/83356c41a556ed6ae63851f5c21d307dda25ed34/experiments/flip_2_to_1_strict_a_20261208/eval_25120801.json)) | 1/10, между губками 1 ([seed 25120802](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/a12aea13668cc095d71f395f25df622c5a319ab9/experiments/flip_2_to_1_strict_b_20261208/eval_25120802.json)) | Остановлен после второй попытки | $1,27 |
+| 3 → 1 | 3/10, между губками 1 ([seed 25120801](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/18c1001bddeeb74b05bbd2fec91470aee407b341/experiments/flip_3_to_1_strict_a_20261208/eval_25120801.json)) | 3/10, между губками 0 ([seed 25120802](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/31eb4cc988eaf434fa1c32af556d931ee0483a14/experiments/flip_3_to_1_strict_b_20261208/eval_25120802.json)) | Остановлен после второй попытки | $1,35 |
+| 4 → 1 | 4/10, между губками 3 ([seed 25120801](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/45b49258854045c86648eabaf2753cc8e5866a45/experiments/flip_4_to_1_strict_a_20261208/eval_25120801.json)) | 2/10, между губками 2 ([seed 25120802](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/98476b1aac9fa0685e9ed40e59f216f27ea98aa3/experiments/flip_4_to_1_strict_b_20261208/eval_25120802.json)) | Остановлен после второй попытки | $1,27 |
+| 5 → 1 | 4/10, между губками 4 ([seed 25120801](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/ae0057f0f46a69a01979ed9af2f52f8c2ee25ecd/experiments/flip_5_to_1_strict_a_20261208/eval_25120801.json)) | 3/10, между губками 3 ([seed 25120802](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/3f037d7cb60d468f30f630505908060ee5a1ec83/experiments/flip_5_to_1_strict_b_20261208/eval_25120802.json)) | Остановлен после второй попытки | $1,21 |
+| 0 → 4 | 2/10, между губками 0 ([seed 25120801](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/a66980624c4744278785cf17d56f334e00be9d9f/experiments/flip_0_to_4_strict_a_20261208/eval_25120801.json)) | 5/10, между губками 2 ([seed 25120802](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/0293f7e370dcae89b54accc6ed37a811ee57294e/experiments/flip_0_to_4_strict_b_20261208/eval_25120802.json)) | Остановлен после второй попытки | $1,20 |
+| 0 → 5 | 3/10, между губками 3 ([seed 25120801](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/c6ba63c6e6a5b6772ad3afda2db6d0a772ac9553/experiments/flip_0_to_5_strict_a_20261208/eval_25120801.json)) | 4/10, между губками 4 ([seed 25120802](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/78f935e7d1ea16a3ab703076dd551041db18d22b/experiments/flip_0_to_5_strict_b_20261208/eval_25120802.json)) | Остановлен после второй попытки | $1,17 |
+| Поворот по часовой стрелке | 3/10 ([seed 25120813](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/e4fce4ef28fefdeed0e94fa22452c55f8adcb439/experiments/yaw_clockwise_90_held_a_20261208/eval_25120813.json)) | 4/10 ([seed 25120814](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/3fe6d350fb89a1a311c0afc0297b1ebc9c923987/experiments/yaw_clockwise_90_held_b_20261208/eval_25120814.json)) | Остановлен после второй попытки | $1,18 |
+| Клетка 0 | 6/10, при 8 мм 6/10 ([seed 25120820](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/4bcbd972b50c425f179dfe3be48bba6a331dd4c7/experiments/place_cell_0_held_a_20261208/eval_25120820.json)) | 9/10, при 8 мм 9/10 ([seed 25120821](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/22d158300bee64418732fdd0152768c2bb43062a/experiments/place_cell_0_held_b_20261208/eval_25120821.json)) | Принят | $0,57 |
+| Клетка 1 | 8/10, при 8 мм 8/10 ([seed 25120822](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/86ddf595a4c16fe10b3cf9f181c7e18967c37768/experiments/place_cell_1_held_a_20261208/eval_25120822.json)) | — | Принят | $0,40 |
+| Клетка 2 | 9/10, при 8 мм 9/10 ([seed 25120824](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/a647922c0e1e89512883287e1762bceab6dd2221/experiments/place_cell_2_held_a_20261208/eval_25120824.json)) | — | Принят | $0,44 |
+| Клетка 3 | — | — | Остановлен по бюджету до обучения | $0,00 |
+
+В каждом обученном наборе 40 командных записей с одним кубиком. Все записи воспроизведены. Отклонение кисти в воздухе измерялось от одной ориентации в системе кубика и было в пределах 1°. Для поворота и постановки исходное положение уже в физическом захвате, с рысканием в пределах ±8° от нуля.
+
+Параметры каждого обучения ACT с нуля включали 18 000 шагов, батч 16, BF16, кадры 640×480 и chunk_size 32. При инициализации готовые веса получил только ResNet-18. Использованы общая L1 для действий, включая захват, и нормализация по своим 40 эпизодам. Горизонт оценки 145, временное усреднение 0,01.
+
+У шести остановленных переворотов кисть брала кубик нестабильно с испытанных сторон. Скриптовый перенос для принятого 0 → 2 прошёл на 34 из 34 дальних раскладок в MuJoCo.
+
+Для навыка «Клетка 3» опубликованы 40 воспроизведённых демонстраций. [Датасет](https://huggingface.co/datasets/goodfellovv/so101-puzzle-data/tree/9b5aec2b3d8021291ef5d17f3c5414b3572812ea/experiments/place_cell_3_held_a_20261208)
+
+Остаток бюджета составил $0,12. Самый дешёвый завершённый запуск с обучением и оценкой стоил около $0,22 на RTX 4070 Ti при тарифе $0,19/ч. Обучение клетки 3 остановлено до аренды. Все поды серии удалены.
