@@ -12,7 +12,7 @@ import numpy as np
 from act_pipeline import SKILLS
 from act_pipeline.layout import sample_layout
 from expert_place import cell_center, face_yaw, on_table, pick_and_set, save_episode, top_face, yaw_error
-from expert_yaw import MAX_CENTER_DRIFT, TURN, turn_in_place
+from expert_yaw import MAX_CENTER_DRIFT, TURN, turn_in_place, turn_with_centered_wrist
 from sim import CUBES, POSITION_TOLERANCE, ROUNDING_TOLERANCE, YAW_TOLERANCE, Sim
 
 TRANSPORT_SKILLS = tuple(skill for skill in SKILLS if not skill.startswith("data/flip/"))
@@ -58,11 +58,12 @@ def measure(sim, cube, meta):
     }
 
 
-def sample_episode(sim, ik_data, skill, layout_seed):
+def sample_episode(sim, ik_data, skill, layout_seed, *, centered_wrist=False):
     cube, meta = start_episode(sim, skill, layout_seed)
     face = meta["face_up"]
     if skill == "data/yaw":
-        steps = turn_in_place(sim, ik_data, cube, face)
+        expert = turn_with_centered_wrist if centered_wrist else turn_in_place
+        steps = expert(sim, ik_data, cube, face)
     else:
         def preserve_orientation():
             return (top_face(cube) == face
@@ -124,7 +125,7 @@ def plan_dataset(args):
     for _ in range(args.attempts):
         seed = int(rng.integers(2**63))
         if seed != args.evaluation_seed:
-            episode = sample_episode(sim, ik_data, args.skill, seed)
+            episode = sample_episode(sim, ik_data, args.skill, seed, centered_wrist=args.centered_wrist)
             if episode is not None:
                 candidates.append(episode)
     print(f"{args.skill}: {len(candidates)} valid expert trajectories from {args.attempts} starts", flush=True)
@@ -158,6 +159,7 @@ def plan_dataset(args):
         summary = {
             "skill": args.skill, "collection_seed": args.collection_seed, "evaluation_seed": args.evaluation_seed,
             "episodes": EPISODES, "replayed": EPISODES, "max_start_x_m": None,
+            "centered_wrist": args.centered_wrist,
             "frames_per_camera": sum(row["steps"] for row in selected), "evaluation_horizon": HORIZON,
             "xy_min_m": centers.min(axis=0).tolist(), "xy_max_m": centers.max(axis=0).tolist(),
             "max_replay_center_error_m": max(row["replay"]["center_error_m"] for row in selected),
@@ -200,6 +202,7 @@ def main():
     plan.add_argument("--collection-seed", type=int, required=True)
     plan.add_argument("--evaluation-seed", type=int, required=True)
     plan.add_argument("--attempts", type=int, default=128)
+    plan.add_argument("--centered-wrist", action="store_true", help="Use the nearest jaw alignment for yaw")
     render = sub.add_parser("render")
     render.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -208,6 +211,8 @@ def main():
         return
     if args.collection_seed == args.evaluation_seed:
         parser.error("The collection and evaluation seeds must differ")
+    if args.centered_wrist and args.skill != "data/yaw":
+        parser.error("--centered-wrist applies to yaw")
     plan_dataset(args)
 
 
