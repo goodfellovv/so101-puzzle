@@ -70,11 +70,12 @@ class Sim:
         mujoco.mj_forward(self.model, self.data)
         self._goal = target
 
-    def step(self, action):
+    def step(self, action, *, render=True):
         """Apply six joint targets in radians and return (frames, qpos, (poses, success)).
 
         Frames are RGB arrays keyed by camera name. Poses are keyed by cube
         name and contain a world position (x, y, z) and quaternion (w, x, y, z).
+        Pass render=False to advance physics with no camera reads.
         """
         action = np.asarray(action, dtype=float)
         if action.shape != (len(JOINTS),) or not np.isfinite(action).all():
@@ -97,7 +98,8 @@ class Sim:
 
         qpos = self.data.qpos[self._joint_qpos].copy()
         poses = {name: (cube.xpos.copy(), cube.xquat.copy()) for name, cube in self._cubes.items()}
-        return self.render_frames(), qpos, (poses, self._is_success())
+        frames = self.render_frames() if render else {}
+        return frames, qpos, (poses, self._is_success())
 
     def render_frames(self):
         frames = {}
