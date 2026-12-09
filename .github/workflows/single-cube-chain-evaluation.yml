@@ -3,7 +3,7 @@ name: Single-cube ACT chain evaluation
 on:
   push:
     branches: [experiment/single-cube-act-chain]
-    paths: [.github/workflows/single-cube-chain-evaluation.yml]
+    paths: [.github/workflows/single-cube-chain-evaluation.yml, act_pipeline/chain.py]
 
 permissions:
   contents: read

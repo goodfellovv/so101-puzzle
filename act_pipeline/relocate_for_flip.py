@@ -114,7 +114,7 @@ def _plan(sim, cube_name, face):
 
 
 def transfer_to_working_x(sim, cube, face):
-    """Use the verified transfer motion to reach the working X while preserving pose."""
+    """Use the verified transfer motion while preserving the upper face and yaw."""
     if not upright(cube, face):
         return False
     yaw = face_yaw(cube, face)

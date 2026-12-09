@@ -177,10 +177,7 @@ class Chain:
         monitor = StagedYaw(self.sim, self.cube, face, STAGING_POSITION, QUARTER)
         self.policies.run(self.sim, YAW_SKILL, after_step=monitor.update)
         turn = monitor.result()
-        # The route only uses the new quadrant here. Record the original individual-skill score as well.
-        advanced_quarter = abs(turn["clockwise_rotation_deg"] - 90) < 45
-        success = turn["kept_in_grasp"] and turn["face_preserved"] and advanced_quarter
-        return self.record(stage, success, skill=YAW_SKILL, before=before, turn=turn)
+        return self.record(stage, turn["success"], skill=YAW_SKILL, before=before, turn=turn)
 
     def flip(self, target_face, slot, source):
         if slot == 2 and self.cube.xpos[0] >= NEAR_LIMIT_X_M:
