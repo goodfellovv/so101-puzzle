@@ -17,6 +17,7 @@ from act_pipeline.grasp_metrics import GraspTurn
 from act_pipeline.held_layout import HeldYaw, sample_held_layout
 from act_pipeline.held_placement import DIAGNOSTIC_TOLERANCE, placement_result
 from act_pipeline.layout import flip_faces, sample_layout
+from act_pipeline.staged_yaw import StagedYaw
 from expert_place import (
     XY_JITTER, YAW_JITTER, cell_center, face_yaw, on_table, top_face, upright, yaw_error,
 )
@@ -108,7 +109,7 @@ def initial_observation(sim):
 @torch.inference_mode()
 def rollout(
     sim, policy, preprocessor, postprocessor, skill, size, horizon, rng, *,
-    single_cube=False, max_start_x=None, jaw_yaw_offset=None,
+    single_cube=False, max_start_x=None, jaw_yaw_offset=None, staging_position_m=None,
 ):
     names = CUBES
     turn = None
@@ -124,7 +125,11 @@ def rollout(
             turn = GraspTurn(sim, sim.data.body(names[0]), *flip_faces(skill))
         elif skill == "data/yaw" and jaw_yaw_offset is not None:
             cube = sim.data.body(names[0])
-            held_yaw = HeldYaw(sim, cube, top_face(cube))
+            face = top_face(cube)
+            if staging_position_m is None:
+                held_yaw = HeldYaw(sim, cube, face)
+            else:
+                held_yaw = StagedYaw(sim, cube, face, staging_position_m, jaw_yaw_offset)
         else:
             carried_cube = sim.data.body(names[0])
     else:
@@ -191,7 +196,7 @@ def rollout(
 
 def evaluate_skill(
     sim, skill, checkpoint, device, seed, *, horizon_steps=None, single_cube=False, temporal_ensemble_coeff=None,
-    max_start_x=None, jaw_yaw_offset=None,
+    max_start_x=None, jaw_yaw_offset=None, staging_position_m=None,
 ):
     source = json.loads((checkpoint / "source.json").read_text())
     if source["dataset_folder"] != skill:
@@ -213,6 +218,7 @@ def evaluate_skill(
         trial = rollout(
             sim, policy, preprocessor, postprocessor, skill, size, horizon, rng,
             single_cube=single_cube, max_start_x=max_start_x, jaw_yaw_offset=jaw_yaw_offset,
+            staging_position_m=staging_position_m,
         )
         trials.append({"episode": episode, **trial})
         print(f"{skill}: {episode + 1}/{EPISODES}, success={trial['success']}", flush=True)
@@ -226,6 +232,11 @@ def evaluate_skill(
     if jaw_yaw_offset is not None:
         result.update(cubes_in_scene=1, start_held=True, jaw_yaw_offset_deg=math.degrees(jaw_yaw_offset),
                       accepted=result["successes"] >= 7)
+        if staging_position_m is not None:
+            result.update(
+                staging_position_m=staging_position_m,
+                staged_trials=sum(next(iter(trial["by_cube"].values()))["staged"] for trial in trials),
+            )
     elif single_cube:
         result.update(cubes_on_table=1, max_start_x_m=max_start_x)
     if single_cube and skill.startswith("data/flip/"):
@@ -261,6 +272,7 @@ def main():
         parser.error("--temporal-ensemble-coeff must be finite and nonnegative")
     max_start_x = None
     jaw_yaw_offset = None
+    staging_position_m = None
     if args.dataset_audit is not None:
         audit = json.loads(args.dataset_audit.read_text())
         if args.skill != [audit["skill"]] or audit["episodes"] != 40 or audit["replayed"] != 40:
@@ -274,6 +286,12 @@ def main():
             if audit["skill"] != "data/yaw" and not audit["skill"].startswith("data/place/"):
                 parser.error("A held layout requires a compatible skill")
             jaw_yaw_offset = math.radians(audit["jaw_yaw_offset_deg"])
+        staging_position_m = audit.get("staging_position_m")
+        if staging_position_m is not None and (
+            audit["skill"] != "data/yaw" or jaw_yaw_offset is None
+            or np.shape(staging_position_m) != (3,) or not np.isfinite(staging_position_m).all()
+        ):
+            parser.error("A staging pose requires a held yaw layout and three finite coordinates")
     torch.set_num_threads(1)
     results = {
         "seed": args.seed, "xy_jitter_m": XY_JITTER, "yaw_jitter_deg": math.degrees(YAW_JITTER),
@@ -285,7 +303,7 @@ def main():
             results["policies"][skill] = evaluate_skill(
                 sim, skill, args.models / skill, args.device, args.seed, horizon_steps=args.horizon_steps,
                 single_cube=args.single_cube, temporal_ensemble_coeff=args.temporal_ensemble_coeff, max_start_x=max_start_x,
-                jaw_yaw_offset=jaw_yaw_offset,
+                jaw_yaw_offset=jaw_yaw_offset, staging_position_m=staging_position_m,
             )
     finally:
         sim.close()
