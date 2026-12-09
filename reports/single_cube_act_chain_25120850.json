@@ -1,0 +1,1281 @@
+{
+  "seed": 25120850,
+  "episodes": 10,
+  "pass_count": 7,
+  "cubes_on_table": 1,
+  "horizon_steps": 145,
+  "temporal_ensemble_coeff": 0.01,
+  "checkpoint_repo": "goodfellovv/so101-puzzle-act",
+  "checkpoint_revision": "218407999b59877a336a83b638439308b7efe69c",
+  "checkpoints": {
+    "data/flip/0_to_2": {
+      "path": "experiments/flip_0_to_2_relative_grasp_20261208/data/flip/0_to_2",
+      "sha256": "b944557e688f2f3f34a33b7c4bca8eb013c2f06afa669ec16936768485944877"
+    },
+    "data/flip/0_to_3": {
+      "path": "experiments/flip_0_to_3_grasp_wide_jitter/data/flip/0_to_3",
+      "sha256": "19a0e7a1372eb5ba9e2b8db635add9fd58b244cc98689b4219ee3f0c14eab66a"
+    },
+    "data/yaw": {
+      "path": "experiments/yaw_clockwise_90_staged_b_20261209/data/yaw",
+      "sha256": "7af3d061e6db42b487a5628b91174bd876efd8bfd336df6787a22a2945548248"
+    },
+    "data/place/cell_0": {
+      "path": "experiments/place_cell_0_held_b_20261208/data/place/cell_0",
+      "sha256": "d4c4553c7b716b313fdb5d537e7e6772cf69ae4653e4eb0fd66ac5ac0e40db25"
+    },
+    "data/place/cell_1": {
+      "path": "experiments/place_cell_1_held_a_20261208/data/place/cell_1",
+      "sha256": "f14f9d6068d866fd420362f3e65f6f5f4a2f5bb0726d28be903419b5bbb512a1"
+    },
+    "data/place/cell_2": {
+      "path": "experiments/place_cell_2_held_a_20261208/data/place/cell_2",
+      "sha256": "693cd47682a83185abaaeb1099fccb27479996e8b2965f7b1084de46747cc60c"
+    },
+    "data/place/cell_3": {
+      "path": "experiments/place_cell_3_held_a_eval25120840_20261209/data/place/cell_3",
+      "sha256": "eaa65b0545f82eed832f76a7d0791ed9172a26af70f9cb2cd92120a78c7a83ab"
+    }
+  },
+  "runtime": {
+    "device": "cpu",
+    "torch": "2.8.0+cpu",
+    "mujoco": "4.1.0"
+  },
+  "code_revision": "f6a30e04c57b97b68faf18fdae468b24c604cd88",
+  "github_actions_run": 48401042329,
+  "successes": 0,
+  "passed": false,
+  "trials": [
+    {
+      "episode": 1,
+      "keyframe": "scatter_0",
+      "cube": "cube_1",
+      "goal": {
+        "face": 4,
+        "yaw_deg": 180,
+        "cell": 2
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": 7.5122939054815605,
+        "center_m": [
+          0.1769211554108297,
+          0.11278490665196389,
+          0.019938796790790934
+        ],
+        "quaternion_wxyz": [
+          0.9978519007497273,
+          -4.603653039625104e-18,
+          1.1113624248704448e-18,
+          0.06551018371334706
+        ]
+      },
+      "final": {
+        "face_up": 0,
+        "yaw_deg": -89.20112655239431,
+        "center_m": [
+          0.2022787768651333,
+          -0.003398333081927651,
+          0.059400016657463334
+        ],
+        "quaternion_wxyz": [
+          0.7119169053478732,
+          0.012064369058634325,
+          -0.009803995039210863,
+          -0.7020916268980811
+        ]
+      },
+      "steps": [
+        {
+          "stage": "поворот к грани 2 или 3",
+          "success": false,
+          "pose": {
+            "face_up": 0,
+            "yaw_deg": -89.20112655239431,
+            "center_m": [
+              0.2022787768651333,
+              -0.003398333081927651,
+              0.059400016657463334
+            ],
+            "quaternion_wxyz": [
+              0.7119169053478732,
+              0.012064369058634325,
+              -0.009803995039210863,
+              -0.7020916268980811
+            ]
+          },
+          "skill": "data/yaw",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": 7.4252889078151805,
+            "center_m": [
+              0.1766332415286028,
+              0.11270161266706442,
+              0.0636549523161207
+            ],
+            "quaternion_wxyz": [
+              0.9978844523953756,
+              0.005595827265601968,
+              0.001927180046630958,
+              0.06474250815239337
+            ]
+          },
+          "turn": {
+            "success": false,
+            "face_preserved": true,
+            "kept_in_grasp": true,
+            "clockwise_rotation_deg": 96.62641546020949,
+            "yaw_error_deg": 6.626415460209487,
+            "max_center_drift_m": 0.11921143609856784,
+            "center_error_m": 0.11897476775802276,
+            "staged": true,
+            "staging_position_error_m": 0.0002703906216583671,
+            "staging_orientation_error_deg": 0.5287228939329791,
+            "clockwise_from_staging_deg": 88.52794480958188
+          }
+        }
+      ],
+      "success": false,
+      "on_table": false,
+      "tilt_deg": 88.22674130102685,
+      "yaw_error_deg": null,
+      "center_error_mm": 24.270095542406885,
+      "failed_stage": "поворот к грани 2 или 3"
+    },
+    {
+      "episode": 2,
+      "keyframe": "scatter_0",
+      "cube": "cube_3",
+      "goal": {
+        "face": 1,
+        "yaw_deg": 90,
+        "cell": 3
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": 85.72403007206651,
+        "center_m": [
+          0.1404503778360506,
+          0.030823877228912257,
+          0.019938796790790934
+        ],
+        "quaternion_wxyz": [
+          0.7329940303075753,
+          1.1489436813088188e-16,
+          2.1698759028030638e-17,
+          0.6802350707905742
+        ]
+      },
+      "final": {
+        "face_up": 2,
+        "yaw_deg": 1.5834012188309823,
+        "center_m": [
+          0.20238860752182106,
+          -0.0035393981351721066,
+          0.0599329579100251
+        ],
+        "quaternion_wxyz": [
+          0.5014795089489669,
+          -0.48405309117440254,
+          -0.5121803065062652,
+          -0.5018787111005569
+        ]
+      },
+      "steps": [
+        {
+          "stage": "переворот",
+          "success": true,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 88.84253173563914,
+            "center_m": [
+              0.37357301135733223,
+              -0.014184282412847188,
+              0.019938798431985375
+            ],
+            "quaternion_wxyz": [
+              0.7070707096827371,
+              -0.007142234100804234,
+              -0.7070707096837013,
+              -0.007142234117257004
+            ]
+          },
+          "skill": "data/flip/0_to_2",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": 85.72403007206651,
+            "center_m": [
+              0.1404503778360506,
+              0.030823877228912257,
+              0.019938796790790934
+            ],
+            "quaternion_wxyz": [
+              0.7329940303075753,
+              1.1489436813088188e-16,
+              2.1698759028030638e-17,
+              0.6802350707905742
+            ]
+          },
+          "target_face": 2,
+          "flip": {
+            "goal_reached": true,
+            "tilt_deg": 2.699869328381916e-06,
+            "on_table": true,
+            "flipped_in_grasp": false,
+            "grasp_ticks": 85,
+            "airborne_grasp_ticks": 76,
+            "wrist_turn_in_grasp_deg": null
+          }
+        },
+        {
+          "stage": "поворот к грани 2 или 3",
+          "success": false,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 1.5834012188309823,
+            "center_m": [
+              0.20238860752182106,
+              -0.0035393981351721066,
+              0.0599329579100251
+            ],
+            "quaternion_wxyz": [
+              0.5014795089489669,
+              -0.48405309117440254,
+              -0.5121803065062652,
+              -0.5018787111005569
+            ]
+          },
+          "skill": "data/yaw",
+          "before": {
+            "face_up": 2,
+            "yaw_deg": 85.65662943122433,
+            "center_m": [
+              0.19758473381932826,
+              -0.013733826296089382,
+              0.06370906586572378
+            ],
+            "quaternion_wxyz": [
+              0.7075998856936853,
+              -0.023697511301405436,
+              -0.7055833555213543,
+              -0.029882405117855997
+            ]
+          },
+          "turn": {
+            "success": false,
+            "face_preserved": true,
+            "kept_in_grasp": true,
+            "clockwise_rotation_deg": 84.07322821239335,
+            "yaw_error_deg": 5.9267717876066515,
+            "max_center_drift_m": 0.01610048016163274,
+            "center_error_m": 0.011885392688956302,
+            "staged": true,
+            "staging_position_error_m": 0.0004234405740700712,
+            "staging_orientation_error_deg": 0.4488772698634994,
+            "clockwise_from_staging_deg": 87.96549074091783
+          }
+        }
+      ],
+      "success": false,
+      "on_table": false,
+      "tilt_deg": 90.38548187123595,
+      "yaw_error_deg": null,
+      "center_error_mm": 60.53590629841232,
+      "failed_stage": "поворот к грани 2 или 3"
+    },
+    {
+      "episode": 3,
+      "keyframe": "scatter_1",
+      "cube": "cube_3",
+      "goal": {
+        "face": 2,
+        "yaw_deg": 180,
+        "cell": 0
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": -33.92378035520321,
+        "center_m": [
+          0.13463912923867905,
+          -0.06422836032273434,
+          0.019938796790790924
+        ],
+        "quaternion_wxyz": [
+          0.956499013072345,
+          -1.3003803072048365e-16,
+          2.582664242248882e-16,
+          -0.2917355617534992
+        ]
+      },
+      "final": {
+        "face_up": 2,
+        "yaw_deg": 2.246727922037479,
+        "center_m": [
+          0.20219864950252187,
+          -0.0037869553889498795,
+          0.0594955586632378
+        ],
+        "quaternion_wxyz": [
+          0.5018327808349556,
+          -0.48026978646699003,
+          -0.5174486594119359,
+          -0.49975161546432023
+        ]
+      },
+      "steps": [
+        {
+          "stage": "переворот",
+          "success": true,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 87.40478489185354,
+            "center_m": [
+              0.3752586088422777,
+              -0.01418316331970001,
+              0.01993879842747742
+            ],
+            "quaternion_wxyz": [
+              0.7069254477256549,
+              -0.016012849029874692,
+              -0.7069254477602676,
+              -0.01601284898993115
+            ]
+          },
+          "skill": "data/flip/0_to_2",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -33.92378035520321,
+            "center_m": [
+              0.13463912923867905,
+              -0.06422836032273434,
+              0.019938796790790924
+            ],
+            "quaternion_wxyz": [
+              0.956499013072345,
+              -1.3003803072048365e-16,
+              2.582664242248882e-16,
+              -0.2917355617534992
+            ]
+          },
+          "target_face": 2,
+          "flip": {
+            "goal_reached": true,
+            "tilt_deg": 0.0,
+            "on_table": true,
+            "flipped_in_grasp": true,
+            "grasp_ticks": 83,
+            "airborne_grasp_ticks": 77,
+            "wrist_turn_in_grasp_deg": 88.92514652353877
+          }
+        },
+        {
+          "stage": "доворот картинки",
+          "success": false,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 2.246727922037479,
+            "center_m": [
+              0.20219864950252187,
+              -0.0037869553889498795,
+              0.0594955586632378
+            ],
+            "quaternion_wxyz": [
+              0.5018327808349556,
+              -0.48026978646699003,
+              -0.5174486594119359,
+              -0.49975161546432023
+            ]
+          },
+          "skill": "data/yaw",
+          "before": {
+            "face_up": 2,
+            "yaw_deg": 83.71656761874212,
+            "center_m": [
+              0.19723706430250837,
+              -0.013329844343035703,
+              0.06318574207786892
+            ],
+            "quaternion_wxyz": [
+              0.7058707299716919,
+              -0.030340642947358897,
+              -0.7061179447049698,
+              -0.047153007543534936
+            ]
+          },
+          "turn": {
+            "success": false,
+            "face_preserved": true,
+            "kept_in_grasp": true,
+            "clockwise_rotation_deg": 81.46983969670467,
+            "yaw_error_deg": 8.530160303295329,
+            "max_center_drift_m": 0.016220138062367814,
+            "center_error_m": 0.011371082222929565,
+            "staged": true,
+            "staging_position_error_m": 0.0005258191507434397,
+            "staging_orientation_error_deg": 0.5058870355720115,
+            "clockwise_from_staging_deg": 87.13501514264377
+          }
+        }
+      ],
+      "success": false,
+      "on_table": false,
+      "tilt_deg": 2.0232179128834833,
+      "yaw_error_deg": 177.75327207796252,
+      "center_error_mm": 29.81933820696611,
+      "failed_stage": "доворот картинки"
+    },
+    {
+      "episode": 4,
+      "keyframe": "scatter_3",
+      "cube": "cube_3",
+      "goal": {
+        "face": 3,
+        "yaw_deg": 0,
+        "cell": 1
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": -35.67512246480119,
+        "center_m": [
+          0.14261054501329015,
+          0.0007023736292877874,
+          0.01993879679079095
+        ],
+        "quaternion_wxyz": [
+          0.9519287843510316,
+          -4.094051243240328e-15,
+          -7.717443378894942e-15,
+          -0.30631942400697965
+        ]
+      },
+      "final": {
+        "face_up": 0,
+        "yaw_deg": -35.67511540094333,
+        "center_m": [
+          0.142610544993964,
+          0.0007023736547105801,
+          0.019938798431985403
+        ],
+        "quaternion_wxyz": [
+          0.9519288032337194,
+          -1.2822746361516497e-15,
+          1.1287163134950056e-15,
+          -0.306319365326482
+        ]
+      },
+      "steps": [
+        {
+          "stage": "переворот",
+          "success": false,
+          "pose": {
+            "face_up": 0,
+            "yaw_deg": -35.67511540094333,
+            "center_m": [
+              0.142610544993964,
+              0.0007023736547105801,
+              0.019938798431985403
+            ],
+            "quaternion_wxyz": [
+              0.9519288032337194,
+              -1.2822746361516497e-15,
+              1.1287163134950056e-15,
+              -0.306319365326482
+            ]
+          },
+          "skill": "data/flip/0_to_3",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -35.67512246480119,
+            "center_m": [
+              0.14261054501329015,
+              0.0007023736292877874,
+              0.01993879679079095
+            ],
+            "quaternion_wxyz": [
+              0.9519287843510316,
+              -4.094051243240328e-15,
+              -7.717443378894942e-15,
+              -0.30631942400697965
+            ]
+          },
+          "target_face": 3,
+          "flip": {
+            "goal_reached": false,
+            "tilt_deg": 89.99999999999993,
+            "on_table": true,
+            "flipped_in_grasp": false,
+            "grasp_ticks": 0,
+            "airborne_grasp_ticks": 0,
+            "wrist_turn_in_grasp_deg": null
+          }
+        }
+      ],
+      "success": false,
+      "on_table": true,
+      "tilt_deg": 89.99999999999993,
+      "yaw_error_deg": null,
+      "center_error_mm": 119.54024264040912,
+      "failed_stage": "переворот"
+    },
+    {
+      "episode": 5,
+      "keyframe": "scatter_3",
+      "cube": "cube_3",
+      "goal": {
+        "face": 2,
+        "yaw_deg": 270,
+        "cell": 3
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": -37.27524261624816,
+        "center_m": [
+          0.1478691718470858,
+          0.0006901378253878143,
+          0.019938796790790938
+        ],
+        "quaternion_wxyz": [
+          0.9475587720234635,
+          -1.051709698932665e-15,
+          1.9861144743694686e-16,
+          -0.31958156010850536
+        ]
+      },
+      "final": {
+        "face_up": 2,
+        "yaw_deg": 2.482099076027822,
+        "center_m": [
+          0.20235905279692495,
+          -0.0036655961913745405,
+          0.05953126409083877
+        ],
+        "quaternion_wxyz": [
+          0.5029258424580776,
+          -0.4792795249938628,
+          -0.518368637517989,
+          -0.4986488639786847
+        ]
+      },
+      "steps": [
+        {
+          "stage": "переворот",
+          "success": true,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 86.95719235969457,
+            "center_m": [
+              0.3746598410616631,
+              -0.014769867820558825,
+              0.01993879843198543
+            ],
+            "quaternion_wxyz": [
+              0.7068575093294641,
+              -0.018773957700276643,
+              -0.7068575093534195,
+              -0.018773957693986324
+            ]
+          },
+          "skill": "data/flip/0_to_2",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -37.27524261624816,
+            "center_m": [
+              0.1478691718470858,
+              0.0006901378253878143,
+              0.019938796790790938
+            ],
+            "quaternion_wxyz": [
+              0.9475587720234635,
+              -1.051709698932665e-15,
+              1.9861144743694686e-16,
+              -0.31958156010850536
+            ]
+          },
+          "target_face": 2,
+          "flip": {
+            "goal_reached": true,
+            "tilt_deg": 0.0,
+            "on_table": true,
+            "flipped_in_grasp": true,
+            "grasp_ticks": 82,
+            "airborne_grasp_ticks": 79,
+            "wrist_turn_in_grasp_deg": 87.51870133871091
+          }
+        },
+        {
+          "stage": "доворот картинки",
+          "success": false,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 2.482099076027822,
+            "center_m": [
+              0.20235905279692495,
+              -0.0036655961913745405,
+              0.05953126409083877
+            ],
+            "quaternion_wxyz": [
+              0.5029258424580776,
+              -0.4792795249938628,
+              -0.518368637517989,
+              -0.4986488639786847
+            ]
+          },
+          "skill": "data/yaw",
+          "before": {
+            "face_up": 2,
+            "yaw_deg": 83.60615358067876,
+            "center_m": [
+              0.19703374189973305,
+              -0.013521916288220389,
+              0.06318574415204743
+            ],
+            "quaternion_wxyz": [
+              0.7058290379961462,
+              -0.03102189952987896,
+              -0.7060843417308198,
+              -0.04783213599190607
+            ]
+          },
+          "turn": {
+            "success": false,
+            "face_preserved": true,
+            "kept_in_grasp": true,
+            "clockwise_rotation_deg": 81.12405450465096,
+            "yaw_error_deg": 8.875945495349043,
+            "max_center_drift_m": 0.01660610400124975,
+            "center_error_m": 0.011783938497845698,
+            "staged": true,
+            "staging_position_error_m": 0.0004987079730668033,
+            "staging_orientation_error_deg": 0.5098328684326765,
+            "clockwise_from_staging_deg": 86.90142957497767
+          }
+        }
+      ],
+      "success": false,
+      "on_table": false,
+      "tilt_deg": 2.007338617312543,
+      "yaw_error_deg": 92.48209907602781,
+      "center_error_mm": 60.52905825521015,
+      "failed_stage": "доворот картинки"
+    },
+    {
+      "episode": 6,
+      "keyframe": "scatter_3",
+      "cube": "cube_3",
+      "goal": {
+        "face": 5,
+        "yaw_deg": 0,
+        "cell": 3
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": -40.84179341851798,
+        "center_m": [
+          0.14388993828936908,
+          0.011978375702110024,
+          0.01993879679079094
+        ],
+        "quaternion_wxyz": [
+          0.9371547972219457,
+          1.6985536146829841e-15,
+          -9.617518564228767e-16,
+          -0.3489138662247378
+        ]
+      },
+      "final": {
+        "face_up": 0,
+        "yaw_deg": -86.8115210035653,
+        "center_m": [
+          0.20540657999091,
+          -0.00026982369416331774,
+          0.06008760039587052
+        ],
+        "quaternion_wxyz": [
+          0.7264169648754716,
+          0.011339239695122136,
+          -0.008223499290257187,
+          -0.6871114821072826
+        ]
+      },
+      "steps": [
+        {
+          "stage": "поворот к грани 2 или 3",
+          "success": false,
+          "pose": {
+            "face_up": 0,
+            "yaw_deg": -86.8115210035653,
+            "center_m": [
+              0.20540657999091,
+              -0.00026982369416331774,
+              0.06008760039587052
+            ],
+            "quaternion_wxyz": [
+              0.7264169648754716,
+              0.011339239695122136,
+              -0.008223499290257187,
+              -0.6871114821072826
+            ]
+          },
+          "skill": "data/yaw",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -40.76854341030961,
+            "center_m": [
+              0.19498176432008754,
+              0.023582831515872385,
+              0.06364634091488977
+            ],
+            "quaternion_wxyz": [
+              0.9373615489576863,
+              0.005284746570252204,
+              -0.00012923681128879756,
+              -0.3483179313316828
+            ]
+          },
+          "turn": {
+            "success": false,
+            "face_preserved": true,
+            "kept_in_grasp": true,
+            "clockwise_rotation_deg": 46.04297759325569,
+            "yaw_error_deg": 43.95702240674431,
+            "max_center_drift_m": 0.02728910247465511,
+            "center_error_m": 0.026273381518586034,
+            "staged": false,
+            "staging_position_error_m": null,
+            "staging_orientation_error_deg": null,
+            "clockwise_from_staging_deg": null
+          }
+        }
+      ],
+      "success": false,
+      "on_table": false,
+      "tilt_deg": 91.5915923085435,
+      "yaw_error_deg": null,
+      "center_error_mm": 58.69024588177525,
+      "failed_stage": "поворот к грани 2 или 3"
+    },
+    {
+      "episode": 7,
+      "keyframe": "scatter_1",
+      "cube": "cube_0",
+      "goal": {
+        "face": 2,
+        "yaw_deg": 90,
+        "cell": 1
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": -26.640003396858773,
+        "center_m": [
+          0.2483293859794189,
+          -0.1085016684122291,
+          0.019938796790790927
+        ],
+        "quaternion_wxyz": [
+          0.9730985041526496,
+          0.0,
+          0.0,
+          -0.23038945552232956
+        ]
+      },
+      "final": {
+        "face_up": 0,
+        "yaw_deg": -26.990969221081002,
+        "center_m": [
+          0.19698481236623933,
+          -0.0823561674192997,
+          0.0199387984319854
+        ],
+        "quaternion_wxyz": [
+          0.9723883148367428,
+          -2.794636385691489e-16,
+          -1.7880653196734592e-17,
+          -0.23336873220069612
+        ]
+      },
+      "steps": [
+        {
+          "stage": "перенос ближе",
+          "success": true,
+          "pose": {
+            "face_up": 0,
+            "yaw_deg": -26.990958179705505,
+            "center_m": [
+              0.19698481236659895,
+              -0.08235616743702111,
+              0.019938798431985396
+            ],
+            "quaternion_wxyz": [
+              0.9723883373227905,
+              1.3759940921191877e-11,
+              3.597208217341326e-12,
+              -0.23336863850701806
+            ]
+          },
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -26.640003396858773,
+            "center_m": [
+              0.2483293859794189,
+              -0.1085016684122291,
+              0.019938796790790927
+            ],
+            "quaternion_wxyz": [
+              0.9730985041526496,
+              0.0,
+              0.0,
+              -0.23038945552232956
+            ]
+          }
+        },
+        {
+          "stage": "переворот",
+          "success": false,
+          "pose": {
+            "face_up": 0,
+            "yaw_deg": -26.990969221081002,
+            "center_m": [
+              0.19698481236623933,
+              -0.0823561674192997,
+              0.0199387984319854
+            ],
+            "quaternion_wxyz": [
+              0.9723883148367428,
+              -2.794636385691489e-16,
+              -1.7880653196734592e-17,
+              -0.23336873220069612
+            ]
+          },
+          "skill": "data/flip/0_to_2",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -26.990959584689595,
+            "center_m": [
+              0.19698481236623994,
+              -0.08235616741930213,
+              0.019938798431985393
+            ],
+            "quaternion_wxyz": [
+              0.9723883344615043,
+              -6.068998247392519e-16,
+              -1.382678411028294e-15,
+              -0.2333686504292761
+            ]
+          },
+          "target_face": 2,
+          "flip": {
+            "goal_reached": false,
+            "tilt_deg": 90.0,
+            "on_table": true,
+            "flipped_in_grasp": false,
+            "grasp_ticks": 0,
+            "airborne_grasp_ticks": 0,
+            "wrist_turn_in_grasp_deg": null
+          }
+        }
+      ],
+      "success": false,
+      "on_table": true,
+      "tilt_deg": 90.0,
+      "yaw_error_deg": null,
+      "center_error_mm": 120.88660073117632,
+      "failed_stage": "переворот"
+    },
+    {
+      "episode": 8,
+      "keyframe": "scatter_0",
+      "cube": "cube_2",
+      "goal": {
+        "face": 2,
+        "yaw_deg": 180,
+        "cell": 3
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": -155.55130787750062,
+        "center_m": [
+          0.15619896158353186,
+          -0.08667984160976254,
+          0.019938796790790938
+        ],
+        "quaternion_wxyz": [
+          0.21174009987959425,
+          -8.4837571796994e-15,
+          -1.611911247946895e-15,
+          -0.9773260101434831
+        ]
+      },
+      "final": {
+        "face_up": 2,
+        "yaw_deg": 1.9593937234063037,
+        "center_m": [
+          0.202703804018353,
+          -0.003389458224059979,
+          0.06001900931484527
+        ],
+        "quaternion_wxyz": [
+          -0.5030052365856331,
+          0.4827540663515922,
+          0.5138818863482048,
+          0.49985963056806726
+        ]
+      },
+      "steps": [
+        {
+          "stage": "переворот",
+          "success": true,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 89.66913178725379,
+            "center_m": [
+              0.3785124457743547,
+              -0.013423950791248203,
+              0.019938798396582122
+            ],
+            "quaternion_wxyz": [
+              -0.7071038341212745,
+              0.0020416759960535185,
+              0.7071038331740985,
+              0.0020416759334914714
+            ]
+          },
+          "skill": "data/flip/0_to_2",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -155.55130787750062,
+            "center_m": [
+              0.15619896158353186,
+              -0.08667984160976254,
+              0.019938796790790938
+            ],
+            "quaternion_wxyz": [
+              0.21174009987959425,
+              -8.4837571796994e-15,
+              -1.611911247946895e-15,
+              -0.9773260101434831
+            ]
+          },
+          "target_face": 2,
+          "flip": {
+            "goal_reached": true,
+            "tilt_deg": 0.0,
+            "on_table": true,
+            "flipped_in_grasp": false,
+            "grasp_ticks": 85,
+            "airborne_grasp_ticks": 75,
+            "wrist_turn_in_grasp_deg": null
+          }
+        },
+        {
+          "stage": "доворот картинки",
+          "success": false,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 1.9593937234063037,
+            "center_m": [
+              0.202703804018353,
+              -0.003389458224059979,
+              0.06001900931484527
+            ],
+            "quaternion_wxyz": [
+              -0.5030052365856331,
+              0.4827540663515922,
+              0.5138818863482048,
+              0.49985963056806726
+            ]
+          },
+          "skill": "data/yaw",
+          "before": {
+            "face_up": 2,
+            "yaw_deg": 86.2981819211393,
+            "center_m": [
+              0.1978027773527603,
+              -0.013592575666842424,
+              0.06370814173976466
+            ],
+            "quaternion_wxyz": [
+              -0.7076768151247408,
+              0.019741799146944627,
+              0.705784402129918,
+              0.025926133754573207
+            ]
+          },
+          "turn": {
+            "success": false,
+            "face_preserved": true,
+            "kept_in_grasp": true,
+            "clockwise_rotation_deg": 84.33878819773298,
+            "yaw_error_deg": 5.661211802267014,
+            "max_center_drift_m": 0.01608900995210764,
+            "center_error_m": 0.011905182315977092,
+            "staged": true,
+            "staging_position_error_m": 0.00044519284736870837,
+            "staging_orientation_error_deg": 0.4504455113504833,
+            "clockwise_from_staging_deg": 87.57195086180309
+          }
+        }
+      ],
+      "success": false,
+      "on_table": false,
+      "tilt_deg": 1.6425611397642341,
+      "yaw_error_deg": 178.0406062765937,
+      "center_error_mm": 60.275790412197324,
+      "failed_stage": "доворот картинки"
+    },
+    {
+      "episode": 9,
+      "keyframe": "scatter_0",
+      "cube": "cube_2",
+      "goal": {
+        "face": 3,
+        "yaw_deg": 180,
+        "cell": 0
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": -141.3580824442686,
+        "center_m": [
+          0.15589701911011994,
+          -0.08469610496285712,
+          0.019938796790790934
+        ],
+        "quaternion_wxyz": [
+          0.3308596126795265,
+          1.7583475345024486e-17,
+          2.0524410529558101e-16,
+          -0.9436799863817997
+        ]
+      },
+      "final": {
+        "face_up": 3,
+        "yaw_deg": 2.1449308075586484,
+        "center_m": [
+          0.2025622353791973,
+          -0.003629318228918305,
+          0.059863635145037654
+        ],
+        "quaternion_wxyz": [
+          -0.4995173446935158,
+          0.5154959818758316,
+          -0.48143283170428447,
+          -0.5029599820834708
+        ]
+      },
+      "steps": [
+        {
+          "stage": "переворот",
+          "success": true,
+          "pose": {
+            "face_up": 3,
+            "yaw_deg": 77.58503326869544,
+            "center_m": [
+              0.3761750400647818,
+              -0.0265195005911695,
+              0.01993879843198732
+            ],
+            "quaternion_wxyz": [
+              -0.07645889072543145,
+              0.7029609078971653,
+              -0.0764588907076541,
+              -0.7029609078954413
+            ]
+          },
+          "skill": "data/flip/0_to_3",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -141.3580824442686,
+            "center_m": [
+              0.15589701911011994,
+              -0.08469610496285712,
+              0.019938796790790934
+            ],
+            "quaternion_wxyz": [
+              0.3308596126795265,
+              1.7583475345024486e-17,
+              2.0524410529558101e-16,
+              -0.9436799863817997
+            ]
+          },
+          "target_face": 3,
+          "flip": {
+            "goal_reached": true,
+            "tilt_deg": 3.1945284701301985e-06,
+            "on_table": true,
+            "flipped_in_grasp": false,
+            "grasp_ticks": 86,
+            "airborne_grasp_ticks": 81,
+            "wrist_turn_in_grasp_deg": null
+          }
+        },
+        {
+          "stage": "доворот картинки",
+          "success": false,
+          "pose": {
+            "face_up": 3,
+            "yaw_deg": 2.1449308075586484,
+            "center_m": [
+              0.2025622353791973,
+              -0.003629318228918305,
+              0.059863635145037654
+            ],
+            "quaternion_wxyz": [
+              -0.4995173446935158,
+              0.5154959818758316,
+              -0.48143283170428447,
+              -0.5029599820834708
+            ]
+          },
+          "skill": "data/yaw",
+          "before": {
+            "face_up": 3,
+            "yaw_deg": 75.64294676080567,
+            "center_m": [
+              0.19706089783869626,
+              -0.02063979282947815,
+              0.06360785086189387
+            ],
+            "quaternion_wxyz": [
+              -0.09329512428942048,
+              0.7009837706659783,
+              -0.08340662760590382,
+              -0.7021118910245998
+            ]
+          },
+          "turn": {
+            "success": false,
+            "face_preserved": true,
+            "kept_in_grasp": true,
+            "clockwise_rotation_deg": 73.49801595324705,
+            "yaw_error_deg": 16.501984046752945,
+            "max_center_drift_m": 0.02294193311058084,
+            "center_error_m": 0.018265818136759454,
+            "staged": true,
+            "staging_position_error_m": 0.00028010099973285654,
+            "staging_orientation_error_deg": 1.5462141847404547,
+            "clockwise_from_staging_deg": 86.3135287386147
+          }
+        }
+      ],
+      "success": false,
+      "on_table": false,
+      "tilt_deg": 1.783068189668301,
+      "yaw_error_deg": 177.85506919244133,
+      "center_error_mm": 29.480703325092588,
+      "failed_stage": "доворот картинки"
+    },
+    {
+      "episode": 10,
+      "keyframe": "scatter_2",
+      "cube": "cube_3",
+      "goal": {
+        "face": 2,
+        "yaw_deg": 180,
+        "cell": 2
+      },
+      "initial": {
+        "face_up": 0,
+        "yaw_deg": -165.34164504536315,
+        "center_m": [
+          0.1502983643565998,
+          -0.0330204007763242,
+          0.019938796790790934
+        ],
+        "quaternion_wxyz": [
+          0.1275697074516656,
+          1.7013929941955367e-15,
+          -8.980476461026885e-15,
+          -0.9918296072111865
+        ]
+      },
+      "final": {
+        "face_up": 2,
+        "yaw_deg": 34.78964699693365,
+        "center_m": [
+          0.4021124943714056,
+          -0.007208890449094979,
+          0.019938798431985403
+        ],
+        "quaternion_wxyz": [
+          -0.6266109601664377,
+          0.3276563818757655,
+          0.6266109601814566,
+          0.3276563818939758
+        ]
+      },
+      "steps": [
+        {
+          "stage": "переворот",
+          "success": true,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 34.78964699693365,
+            "center_m": [
+              0.4021124943714056,
+              -0.007208890449094979,
+              0.019938798431985403
+            ],
+            "quaternion_wxyz": [
+              -0.6266109601664377,
+              0.3276563818757655,
+              0.6266109601814566,
+              0.3276563818939758
+            ]
+          },
+          "skill": "data/flip/0_to_2",
+          "before": {
+            "face_up": 0,
+            "yaw_deg": -165.34164504536315,
+            "center_m": [
+              0.1502983643565998,
+              -0.0330204007763242,
+              0.019938796790790934
+            ],
+            "quaternion_wxyz": [
+              0.1275697074516656,
+              1.7013929941955367e-15,
+              -8.980476461026885e-15,
+              -0.9918296072111865
+            ]
+          },
+          "target_face": 2,
+          "flip": {
+            "goal_reached": true,
+            "tilt_deg": 0.0,
+            "on_table": true,
+            "flipped_in_grasp": false,
+            "grasp_ticks": 62,
+            "airborne_grasp_ticks": 57,
+            "wrist_turn_in_grasp_deg": null
+          }
+        },
+        {
+          "stage": "доворот картинки",
+          "success": false,
+          "pose": {
+            "face_up": 2,
+            "yaw_deg": 34.78964699693365,
+            "center_m": [
+              0.4021124943714056,
+              -0.007208890449094979,
+              0.019938798431985403
+            ],
+            "quaternion_wxyz": [
+              -0.6266109601664377,
+              0.3276563818757655,
+              0.6266109601814566,
+              0.3276563818939758
+            ]
+          },
+          "reason": "pickup_for_yaw"
+        }
+      ],
+      "success": false,
+      "on_table": true,
+      "tilt_deg": 0.0,
+      "yaw_error_deg": 145.21035300306636,
+      "center_error_mm": 183.09553979723484,
+      "failed_stage": "доворот картинки"
+    }
+  ]
+}
