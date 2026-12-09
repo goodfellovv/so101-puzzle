@@ -137,3 +137,16 @@ PY
 Для навыка «Клетка 3» опубликованы 40 воспроизведённых демонстраций. [Датасет](https://huggingface.co/datasets/goodfellovv/so101-puzzle-data/tree/9b5aec2b3d8021291ef5d17f3c5414b3572812ea/experiments/place_cell_3_held_a_20261208)
 
 Остаток бюджета составил $0,12. Самый дешёвый завершённый запуск с обучением и оценкой стоил около $0,22 на RTX 4070 Ti при тарифе $0,19/ч. Обучение клетки 3 остановлено до аренды. Все поды серии удалены.
+
+## Дообучение 0 → 5 и поворота 9 декабря 2026 г.
+
+Оба чекпоинта второй попытки получили ещё по 3000 шагов на своих исходных 40 эпизодах. Батч 16, BF16, кадры 640×480, chunk_size 32 и общая L1 для действий. Статистика и тензоры нормализации совпали с исходными побитно. AdamW стартовал с нового состояния и прежних параметров.
+
+| Жест | Было | Стало на seed 25120830 |
+| --- | --- | --- |
+| Переворот 0 → 5 | 4/10 ([seed 25120802](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/78f935e7d1ea16a3ab703076dd551041db18d22b/experiments/flip_0_to_5_strict_b_20261208/eval_25120802.json)) | [3/10, между губками 3](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/197fe8a1db369a6e025ad4336b1f263387ab7299/experiments/flip_0_to_5_strict_b_continue_3000_seed25120830_20261209/eval_25120830.json) |
+| Поворот на 90° по часовой стрелке | 4/10 ([seed 25120814](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/3fe6d350fb89a1a311c0afc0297b1ebc9c923987/experiments/yaw_clockwise_90_held_b_20261208/eval_25120814.json)) | [5/10](https://huggingface.co/goodfellovv/so101-puzzle-act/blob/1c94703baf4175cc7b120bf96d9f02074d61f01c/experiments/yaw_clockwise_90_held_b_continue_3000_seed25120830_20261209/eval_25120830.json) |
+
+В каждой новой проверке один кубик, десять раскладок, горизонт 145 и временное усреднение 0,01.
+
+Оба запуска прошли на одном поде с RTX 3080 Ti по $0,18/ч. Аренда по времени и тарифу составила около $0,06 из $2,00. Под удалён.
