@@ -17,28 +17,28 @@ CARRY_HEIGHT = 0.079
 APPROACH_TILTS = tuple(map(math.radians, (0, -10, -18, -24, -30, -36, -42)))
 
 
-def _resting_near(sim, cube, face, yaw):
+def _resting_near(sim, cube, yaw):
     return (
-        cube.xpos[0] < NEAR_LIMIT_X_M and upright(cube, face) and on_table(sim, cube)
-        and yaw_error(face_yaw(cube, face), yaw) <= YAW_TOLERANCE
+        cube.xpos[0] < NEAR_LIMIT_X_M and upright(cube, 0) and on_table(sim, cube)
+        and yaw_error(face_yaw(cube, 0), yaw) <= YAW_TOLERANCE
     )
 
 
-def _try_transfer(sim, cube, face, ik, above, pick, position, steps):
+def _try_transfer(sim, cube, ik, above, pick, position, steps):
     site = sim.data.site("gripperframe")
     start = cube.xpos.copy()
-    initial_yaw = face_yaw(cube, face)
+    initial_yaw = face_yaw(cube, 0)
     table = table_height(sim)
 
     def undisturbed():
         return (
-            upright(cube, face) and on_table(sim, cube)
+            upright(cube, 0) and on_table(sim, cube)
             and np.linalg.norm(cube.xpos[:2] - start[:2]) <= 0.0015
-            and yaw_error(face_yaw(cube, face), initial_yaw) <= math.radians(3)
+            and yaw_error(face_yaw(cube, 0), initial_yaw) <= math.radians(3)
         )
 
     def held():
-        return upright(cube, face) and opposing_jaw_contact(sim, cube, site.xmat.reshape(3, 3)[:, 2])
+        return upright(cube, 0) and opposing_jaw_contact(sim, cube, site.xmat.reshape(3, 3)[:, 2])
 
     def airborne():
         return held() and not on_table(sim, cube)
@@ -83,10 +83,10 @@ def _try_transfer(sim, cube, face, ik, above, pick, position, steps):
     released[-1] = OPEN
     move_gripper(sim, steps, released, 10, interpolate=False)
     retreat = wrist(near_x - 0.014, level, OPEN, released)
-    return retreat is not None and move_gripper(sim, steps, retreat, 19) and _resting_near(sim, cube, face, initial_yaw)
+    return retreat is not None and move_gripper(sim, steps, retreat, 19) and _resting_near(sim, cube, initial_yaw)
 
 
-def _plan(sim, cube_name, face):
+def _plan(sim, cube_name):
     # Work on an independent copy so that an unreachable pickup leaves the scene intact.
     trial = Sim(render=False)
     mujoco.mj_copyData(trial.data, trial.model, sim.data)
@@ -98,7 +98,7 @@ def _plan(sim, cube_name, face):
     scratch = mujoco.MjData(trial.model)
     scratch.qpos[:] = initial.qpos
     ik = FlipIK(trial.model, scratch)
-    start, yaw, table = cube.xpos.copy(), face_yaw(cube, face), table_height(trial)
+    start, yaw, table = cube.xpos.copy(), face_yaw(cube, 0), table_height(trial)
 
     for offset, height in product((0., -DOWN, DOWN, math.pi), (0.008, 0.010, 0.007, 0.012)):
         options = grasp_waypoints(
@@ -108,27 +108,22 @@ def _plan(sim, cube_name, face):
         for above, pick, position in options:
             mujoco.mj_copyData(trial.data, trial.model, initial)
             steps = settling.copy()
-            if _try_transfer(trial, cube, face, ik, above, pick, position, steps):
+            if _try_transfer(trial, cube, ik, above, pick, position, steps):
                 return [action for _, action, _ in steps]
     return None
 
 
-def transfer_to_working_x(sim, cube, face):
-    """Use the verified transfer motion while preserving the upper face and yaw."""
-    if not upright(cube, face):
+def relocate_for_flip_0_to_2(sim, cube_number):
+    """Return whether the face-0 cube is in range after a verified scripted transfer."""
+    cube = sim.data.body(CUBES[cube_number])
+    if not upright(cube, 0):
         return False
-    yaw = face_yaw(cube, face)
-    actions = _plan(sim, cube.name, face)
+    if cube.xpos[0] < NEAR_LIMIT_X_M:
+        return True
+    yaw = face_yaw(cube, 0)
+    actions = _plan(sim, cube.name)
     if actions is None:
         return False
     for action in actions:
-        sim.step(action, render=False)
-    return _resting_near(sim, cube, face, yaw)
-
-
-def relocate_for_flip_0_to_2(sim, cube_number, *, face=0):
-    """Move a far cube into range while preserving its current top face and yaw."""
-    cube = sim.data.body(CUBES[cube_number])
-    if cube.xpos[0] < NEAR_LIMIT_X_M:
-        return upright(cube, face)
-    return transfer_to_working_x(sim, cube, face)
+        sim.step(action)
+    return _resting_near(sim, cube, yaw)
